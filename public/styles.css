@@ -21,3 +21,6 @@
 .screen-panel>div>button{min-height:40px;white-space:normal}
 
 .screen-panel .connection-route:not([hidden]){display:block;padding:0 16px 10px;color:#15564b;font-weight:600}
+
+.screen-result:not([hidden]){margin:0;padding:10px 16px;color:#753909;background:#fff4dc;font-size:14px;line-height:1.45}
+.screen-panel[data-lane="screen"]{scroll-margin-block:24px}

@@ -131,3 +131,33 @@ test('direct by default, ephemeral relay credentials, invalid settings fail clos
   assert.throws(()=>relayConfig({...env,RELAY_TURN_URLS:'https://example.com'}));
   assert.throws(()=>relayConfig({...env,RELAY_TURN_SECRET:''}));
 });
+
+test('asking to view cannot authorize capture or select a source for another user',t=>{
+  const {store,host,guest,other,id,approve}=fixture(t);
+  let time=Date.now();
+  const {exchange}=createShares(store,()=>time);
+  const a=randomUUID(),b=randomUUID();
+  const act=(who,tab,op,share,lane='screen')=>exchange(who.user,who.token,id,{tab,op,share,lane});
+  assert.throws(()=>act(host,a,'ask'));
+  approve();
+  assert.throws(()=>act(other,b,'ask'));
+  assert.throws(()=>act(host,a,'ask',undefined,'file'));
+  const first=act(host,a,'ask');
+  assert.equal(first.seen,false);
+  assert.equal(act(guest,b,'poll').role,'asked');
+  assert.equal(act(host,a,'poll').seen,true);
+  for (const op of ['accept','allow','setup','offer']) assert.throws(()=>act(host,a,op,first.share));
+  assert.throws(()=>act(guest,b,'setup',first.share));
+  act(guest,b,'stop',first.share);
+  const second=act(host,a,'ask');
+  assert.throws(()=>act(guest,b,'allow',first.share));
+  assert.equal(act(guest,b,'allow',second.share).role,'sender');
+  assert.equal(act(host,a,'poll').role,'viewer');
+  assert.equal(act(guest,randomUUID(),'poll').role,'busy');
+  assert.equal(act(host,randomUUID(),'poll').role,'busy');
+  act(host,a,'stop',second.share);
+  assert.equal(act(guest,b,'poll').role,'idle');
+  act(host,a,'ask');
+  time+=13000;
+  assert.equal(act(guest,b,'poll').role,'idle');
+});

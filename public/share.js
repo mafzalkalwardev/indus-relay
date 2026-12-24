@@ -32,7 +32,19 @@ function activityPanel(api,notify,tab,lane,poll) {
   const route = document.createElement('small');
   route.className = 'connection-route';
   route.hidden = true;
-  panel.append(controls, route, video, sound);
+  const notice = document.createElement('p');
+  notice.className = 'screen-result';
+  notice.setAttribute('role','status');
+  notice.hidden = true;
+  panel.append(controls, notice, route, video, sound);
+  function feedback(message) {
+    notice.textContent = message;
+    notice.hidden = !message;
+  }
+  function attention(message) {
+    notify(message);
+    panel.scrollIntoView({block:'nearest'});
+  }
   async function showRoute(s) {
     try {
       const stats = await s.pc.getStats();
@@ -190,7 +202,7 @@ function activityPanel(api,notify,tab,lane,poll) {
       sound.srcObject = null;
       video.srcObject = null;
       video.hidden = true;
-      if (signal && old.share && (old.role === 'sender' || old.accepted)) {
+      if (signal && old.share && (old.role === 'sender' || old.role === 'asking' || old.accepted)) {
         send('stop', { share: old.share }).catch(() => {});
       }
     }
@@ -199,7 +211,7 @@ function activityPanel(api,notify,tab,lane,poll) {
   }
   function stop(message) {
     reset();
-    if (message) notify(message);
+    if (message) { notify(message); if (lane === 'screen') feedback(message); }
     if (room) render({ role: 'idle' });
   }
   function paint(label, buttons) {
@@ -220,8 +232,19 @@ function activityPanel(api,notify,tab,lane,poll) {
   }
   function render(data) {
     if (current?.share !== data.share || current?.role !== data.role) {
+      const previous = current;
       reset(false);
       current = { ...data };
+      if (lane === 'screen' && data.share) {
+        feedback('');
+        if (data.role === 'asked' || (data.role === 'viewer' && !data.accepted)) {
+          attention('Screen request from ' + peer + '. Review it in the session.');
+        }
+      }
+      if (lane === 'screen' && previous?.share && data.role === 'idle') {
+        feedback(previous.accepted ? 'Sharing ended or the other device disconnected.' :
+          'Request declined, cancelled or expired. Keep this room open on both devices and try again.');
+      }
       if (data.role === 'sender' && data.kind === 'file') {
         if (!outbound || outbound.file.hash !== data.file.hash) return stop('Select the file again.');
         current.bytes = outbound.bytes;
@@ -229,6 +252,8 @@ function activityPanel(api,notify,tab,lane,poll) {
       outbound = null;
     }
     const s = current;
+    if (lane === 'screen' && data.role === 'sender' && data.accepted && !s.accepted)
+      attention('Accepted. Select Choose screen to start sharing.');
     s.accepted = data.accepted;
     if (s.role === 'busy') return paint('Sharing in another tab', []);
     if (s.role === 'idle') {
@@ -239,7 +264,8 @@ function activityPanel(api,notify,tab,lane,poll) {
           ['Video call', () => update('request',undefined,{kind:'video'})]);
       }
       if (lane === 'screen' && navigator.mediaDevices?.getDisplayMedia) actions.push(['Share screen', () => update('request')]);
-      return paint({call:'Calls · Your peer may see your network address',screen:actions.length ? 'Share a window or tab' : 'View only on this device',file:'File transfer · Up to 10 MiB'}[lane],actions);
+      if (lane === 'screen') actions.push(['Request screen', () => update('ask')]);
+      return paint({call:'Calls · Your peer may see your network address',screen:navigator.mediaDevices?.getDisplayMedia ? 'Share your own window or ask to see the other screen' : 'Ask to see the other screen',file:'File transfer · Up to 10 MiB'}[lane],actions);
     }
     const sender = s.role === 'sender';
     if (sender && data.sdp && s.pc && !s.answered) {
@@ -247,16 +273,28 @@ function activityPanel(api,notify,tab,lane,poll) {
       s.pc.setRemoteDescription({ type: 'answer', sdp: data.sdp }).catch(() => fail(s));
     }
     if (s.kind !== 'screen') return activity(s,sender,data);
+    if (s.role === 'asking') return paint(data.seen ?
+      peer + ' received your request. Waiting for approval.' :
+      'Waiting for ' + peer + ' to open this room. Requests expire after one minute.',
+      [['Cancel request', () => stop(), true]]);
+    if (s.role === 'asked') {
+      const buttons = [['Decline', () => update('stop'), true]];
+      if (navigator.mediaDevices?.getDisplayMedia) buttons.unshift(['Allow request', () => update('allow')]);
+      return paint(peer + ' wants to see your screen. ' + (buttons.length === 2 ?
+        'Allow, then choose a window. Your network address may be visible.' :
+        'To present, open this room in desktop Chrome or Edge.'),buttons);
+    }
     if (!s.accepted && !sender) {
       return paint(peer + ' wants to share their screen. A direct connection can reveal network addresses.',
         [['Accept screen', () => update('accept')], ['Decline', () => update('stop'), true]]);
     }
     const cancel = ['Stop sharing', () => stop(), true];
-    if (!s.accepted) return paint('Waiting for ' + peer + ' to accept', [cancel]);
+    if (!s.accepted) return paint(data.seen ? peer + ' received your offer. Waiting for acceptance.' : 'Waiting for ' + peer + ' to open this room. Keep both windows visible.', [cancel]);
     if (sender && !s.starting) {
-      return paint(peer + ' accepted. Choose only content intended for them. A direct connection can reveal network addresses.',
+      return paint('Choose a window to show ' + peer + '. Nothing is shared until you select it.',
         [['Choose screen', () => connect(s)], cancel]);
     }
+    if (!sender && !data.sdp && !s.starting) return paint('Waiting for ' + peer + ' to choose a window.',[cancel]);
     if (!sender && data.sdp && !s.starting) connect(s, data.sdp);
     const live = s.pc?.connectionState === 'connected';
     const label = sender ? (live ? 'Sharing your screen with ' : 'Preparing to share with ') + peer :
@@ -265,7 +303,9 @@ function activityPanel(api,notify,tab,lane,poll) {
     paint(label, [cancel]);
   }
   function fail(s) {
-    if (current === s) stop('Direct connection failed. Check your network and try again.');
+    if (current === s) stop(s.kind === 'screen' ?
+      'Video could not connect. Try the same Wi-Fi on both PCs. Separate networks may require a TURN relay.' :
+      'Direct connection failed. Check your network and try again.');
   }
   async function connect(s, offer) {
     if (current !== s || s.starting) return;
@@ -342,12 +382,13 @@ function activityPanel(api,notify,tab,lane,poll) {
       if (current === s) await update(sender ? 'offer' : 'answer', pc.localDescription.sdp);
     } catch (error) {
       if (s !== current) return;
-      if (error.name === 'NotAllowedError' || error.name === 'AbortError') stop(s.kind === 'screen' ? 'Screen selection cancelled.' : 'Device permission declined.');
+      if (error.name === 'NotAllowedError' || error.name === 'AbortError') stop(s.kind === 'screen' ? 'Window selection cancelled or denied. Check screen recording permission and retry.' : 'Device permission declined.');
       else fail(s);
     }
   }
   async function update(op = 'poll', sdp, extra = {}) {
     if (!room || (op === 'poll' && action)) return;
+    if (op === 'request' || op === 'ask') feedback('');
     const version = ++revision;
     const id = room;
     action = version;
@@ -366,6 +407,7 @@ function activityPanel(api,notify,tab,lane,poll) {
     const slot = document.querySelector('#share-slot');
     if (!slot || room !== r?.id) {
       reset();
+      feedback('');
       room = null;
       action = 0;
     }
@@ -384,7 +426,7 @@ function activityPanel(api,notify,tab,lane,poll) {
       action = 0;
       lastSeen = Date.now();
     }
-    if (!document.hidden || current?.accepted || current?.role === 'sender') update();
+    if (!document.hidden || current?.accepted || current?.role === 'sender' || current?.role === 'asking') update();
     else lastSeen = Date.now();
   }
   window.addEventListener('pagehide', () => mount(null));
