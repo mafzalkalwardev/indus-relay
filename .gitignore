@@ -7,3 +7,5 @@ dist/
 graphify-out/
 *.sqlite*
 *.log
+desktop/runtime/
+desktop/release/

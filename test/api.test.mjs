@@ -88,5 +88,5 @@ test('CSRF, role access, input limits, and headers',async t=>{
  assert.equal((await owner('/api/rooms','POST',{title:'x'})).status,400);
  assert.equal((await owner('/api/licenses','POST',{label:'Bad cap',capacity:200,days:365})).status,400);
  assert.equal((await owner('/api/rooms','POST',{title:'x'.repeat(18000)})).status,413);
- const health=await owner('/api/health');assert.equal(health.status,200);assert.equal(health.headers.get('x-frame-options'),'DENY');assert.match(health.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+ const health=await owner('/api/health');assert.equal(health.status,200);assert.equal(health.data.product,'indus-relay');assert.equal(health.headers.get('x-frame-options'),'DENY');assert.match(health.headers.get('content-security-policy'),/frame-ancestors 'none'/);
 });

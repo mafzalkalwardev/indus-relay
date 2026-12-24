@@ -1,0 +1,28 @@
+{
+  "name": "indus-relay-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "INDUS RELAY normal desktop collaboration workspace",
+  "author": "Muhammad Afzal Kalwar",
+  "main": "main.mjs",
+  "type": "module",
+  "scripts": {
+    "stage": "node stage.mjs",
+    "start": "npm run stage && electron .",
+    "smoke": "npm run stage && electron smoke.mjs",
+    "package:win": "npm run stage && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.induswebagency.relay",
+    "productName": "INDUS RELAY",
+    "asar": true,
+    "directories": {"output": "release"},
+    "files": ["main.mjs", "policy.mjs", "runtime.mjs", "window.mjs", "connect.cjs", "connect.html", "connect.css", "connect.js", "runtime/**/*", "package.json"],
+    "win": {"target": "nsis", "icon": "runtime/public/icon-512.png", "artifactName": "INDUS-RELAY-Setup-${version}-${arch}.${ext}"},
+    "nsis": {"oneClick": false, "perMachine": false, "allowElevation": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "runAfterFinish": false}
+  }
+}

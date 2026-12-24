@@ -16,3 +16,5 @@
 - 2026-12-23 — Owner created the GitHub repository and authorized publication. Repository visibility is managed by the owner. Connector sync is used because direct GitHub CLI network access is unavailable.
 
 - 2026-12-23 — GitHub publication succeeded via connector with an exact source-tree SHA match. Initial main CI passed. Remote history contains snapshot commits; original local history is retained in the delivered Git bundle. Open follow-ups: #3–#7.
+
+- 2026-12-23 — User requested an Electron desktop application. Add a separate, pinned desktop package with a visible local window, explicitly selected trusted HTTPS connection, and Windows NSIS preview. Preserve existing root zero-dependency web runtime and security boundaries.

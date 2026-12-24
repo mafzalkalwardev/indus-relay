@@ -18,7 +18,7 @@ Office teams, remote support staff, meeting coordinators, accessibility users, a
 
 ## Non-goals
 - No covert or always-on-top overlay, click-through surfaces, capture avoidance, hidden activity, device fingerprinting, background persistence, endpoint defense changes, remote command execution, exam assistance or surveillance.
-- No native installer, remote desktop, voice recording, screen capture, file transfer, external payment service, hardware-bound DRM, or unattended control in 0.1.x.
+- No remote desktop, voice recording, screen capture, file transfer, external payment service, hardware-bound DRM, or unattended control in 0.1.x. A scoped ordinary Electron desktop wrapper and unsigned development installer may be added separately (docs/DESKTOP.md).
 - No public SaaS deployment; this version is designed for controlled local/self-hosted use. Production deployment requires independent security review, TLS, capacity tests and backup policy.
 
 ## Success

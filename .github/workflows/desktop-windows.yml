@@ -1,0 +1,57 @@
+name: Desktop Windows preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'server/**'
+      - 'public/**'
+      - 'test/desktop-policy.test.mjs'
+      - '.github/workflows/desktop-windows.yml'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Check root source
+        run: |
+          npm ci
+          npm test
+          npm run lint
+      - name: Install pinned desktop dependencies
+        run: npm --prefix desktop ci --no-audit --no-fund
+      - name: Run real Electron workspace smoke
+        run: npm --prefix desktop run smoke
+      - name: Build unsigned NSIS installer
+        run: npm --prefix desktop run package:win
+      - name: Record SHA-256 checksum
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem 'desktop/release/INDUS-RELAY-Setup-*.exe'
+          if (!$files) { throw 'No installer produced' }
+          $files | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          } | Set-Content 'desktop/release/SHA256SUMS.txt'
+          Get-Content 'desktop/release/SHA256SUMS.txt'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: INDUS-RELAY-windows-x64-preview
+          path: |
+            desktop/release/INDUS-RELAY-Setup-*.exe
+            desktop/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

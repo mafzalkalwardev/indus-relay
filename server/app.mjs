@@ -29,7 +29,7 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
     if(method!=='GET'&&method!=='POST')throw new HttpError(405,'Method not allowed.');
     if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'Request origin is not allowed.');
     store.maintenance();
-    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,version:'0.1.0'});
+    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.1.0'});
     if(method==='GET'&&path==='/api/setup')return json(res,200,{initialized:store.initialized()});
     if(method==='POST'&&['/api/setup','/api/login','/api/register'].includes(path)){
      limit('auth:'+ip,30);const b=await body(req);let result;

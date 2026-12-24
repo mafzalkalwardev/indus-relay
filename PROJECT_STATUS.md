@@ -23,3 +23,8 @@ live: local only
 - The zero-dependency, local Node/SQLite version is runnable and tested at the HTTP boundary. Native Windows packaging and external HTTPS deployment are not shipped.
 
 - Initial published commit bcd8bccd088dc5d99f2427d86d8c12a8aa4a4226 passed the GitHub Actions test workflow (run 51490721643).
+
+## Desktop phase
+- Electron visible local workspace and trusted HTTPS connect mode implemented; root app remains independently runnable.
+- Local Node policy and API tests passed; actual Electron runtime smoke and unsigned Windows installer generation pending Windows workflow.
+- No screen sharing, remote input, file transfer, autostart, hidden window, service or unattended access.
