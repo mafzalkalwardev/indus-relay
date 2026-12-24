@@ -1,5 +1,11 @@
 # INDUS RELAY 0.2.0 pilot
 
+## One Windows PC without hosted credentials
+
+Install the preview from the verified CI artifact. Launch the local workspace. For a fresh local database use the first-run token to create a local owner account. Workspace → Owner setup token can reopen the prompt before setup. Existing local accounts are preserved. Select Workspace → Copy local workspace address, then paste the loopback URL into a Chrome private window on the same PC. Keep the desktop app running. This address changes after restart. Enroll the browser as device B below. For two browser profiles, use this address in both and sign into the first profile with the local owner. Some cameras support only one app at a time.
+
+## Two devices or two profiles
+
 Use two separate accounts on the same trusted, non-guest Wi-Fi. Start with Chrome or Edge on a laptop and Chrome on Android. A second browser profile works for a single-computer dry run. Connect headphones to prevent feedback.
 
 1. Use the same HTTPS workspace on both devices. Windows starts in an independent local database. Use Workspace → Connect to HTTPS workspace and enter only the trusted origin. Changing workspaces ends calls. Never enter a hosted password into an unfamiliar workspace.
@@ -14,4 +20,4 @@ Use two separate accounts on the same trusted, non-guest Wi-Fi. Start with Chrom
 
 Single-instance pilot. One explicitly accepted activity at a time, either participant can stop. Calls, screen video and file bytes travel peer to peer. Temporary connection descriptions and file name, length and digest pass through the service. No file upload directory, recording or automatic save. File checks detect transfer errors, not malicious content. A recipient can keep material or record externally.
 
-Release checks: run npm test, HTTPS integration, build, two-profile browser checks and Windows smoke. Real OS permissions, installation and removal, physical device testing, network capacity, independent review, production restore and signing are separate. Do not use sensitive customer material in this preview.
+Release checks: run npm test, HTTPS integration, build, two-profile browser checks and Windows smoke. Real OS permissions, user-machine installation and removal, physical device testing, network capacity, independent review, production restore and signing are separate. Do not use sensitive customer material in this preview.

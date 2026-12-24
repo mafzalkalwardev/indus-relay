@@ -1,5 +1,7 @@
+param([string]$Executable)
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $PSScriptRoot 'release/win-unpacked/INDUS RELAY.exe'
+if ($Executable) { $exe = $Executable }
 $profile = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
 $relay = Start-Process -FilePath $exe -ArgumentList "--user-data-dir=`"$profile`"" -PassThru
 try {
@@ -12,7 +14,7 @@ try {
     foreach ($item in $listener) {
       $url = "http://127.0.0.1:$($item.LocalPort)"
       $health = Invoke-RestMethod "$url/api/health" -TimeoutSec 4
-      if ($health.product -eq 'indus-relay' -and (Invoke-RestMethod "$url/api/setup").initialized -eq $false) {
+      if ($health.version -eq '0.2.0' -and $health.product -eq 'indus-relay' -and (Invoke-RestMethod "$url/api/setup").initialized -eq $false) {
         Write-Host 'PASS packaged foreground window, local health, clean setup'
         return
       }

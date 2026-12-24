@@ -38,4 +38,7 @@ The managed HTTPS entrypoint and SQLite volume configuration are prepared. Local
 Two local account recovery tests passed with isolated fixtures. See docs/RECOVERY.md. Production restore, capacity measurement and independent review remain pending.
 
 ## Browser sharing preview
-Approved two-person rooms support explicit video-only direct sharing in compatible browsers. See docs/SCREEN_SHARING.md. Automated synthetic Chrome testing passed. Real source selection, physical-device testing and production rollout are pending. Desktop permissions are unchanged.
+Approved two-person rooms support explicit video-only direct sharing in compatible browsers. See docs/SCREEN_SHARING.md. Automated synthetic Chrome testing passed. Real source selection, physical-device testing and production rollout are pending. The Windows pilot now asks permission for microphone, camera and individual window shares.
+
+## 0.2.0 pilot
+Explicitly accepted file exchange, voice and video calling, and one-computer testing instructions are in docs/TESTING.md. Physical-device and production readiness validation remain open.

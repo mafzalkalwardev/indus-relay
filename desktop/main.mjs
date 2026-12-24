@@ -24,10 +24,10 @@ function launch(){
  function updateMenu(){
   const currentMode=mode==='local'?'Local workspace':mode==='remote'?'Connected workspace':'Workspace';
   const template=[
-   {label:'Workspace',submenu:[{label:currentMode,enabled:false},{type:'separator'},{label:'Open local workspace',enabled:mode!=='local',click:()=>switchLocal().catch(e=>showError('Could not open local workspace',e))},{label:'Connect to HTTPS workspace…',click:()=>openConnect().catch(e=>showError('Could not open connection dialog',e))},{label:'Owner setup token…',enabled:mode==='local',click:()=>setupToken().catch(e=>showError('Setup token unavailable',e))},{type:'separator'},{role:'quit'}]},
+   {label:'Workspace',submenu:[{label:currentMode,enabled:false},{type:'separator'},{label:'Open local workspace',enabled:mode!=='local',click:()=>switchLocal().catch(e=>showError('Could not open local workspace',e))},{label:'Connect to HTTPS workspace…',click:()=>openConnect().catch(e=>showError('Could not open connection dialog',e))},{label:'Copy local workspace address',enabled:mode==='local',click:()=>{if(localRuntime && mode==='local')clipboard.writeText(localRuntime.origin)}},{label:'Owner setup token…',enabled:mode==='local',click:()=>setupToken().catch(e=>showError('Setup token unavailable',e))},{type:'separator'},{role:'quit'}]},
    {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
    {label:'View',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'}]},
-   {label:'Help',submenu:[{label:'About INDUS RELAY',click:()=>dialog.showMessageBox(win,{type:'info',title:'INDUS RELAY',message:'INDUS RELAY Desktop '+app.getVersion(),detail:'Private visible team collaboration. Development preview. No screen viewing, remote control or unattended access.'})}]}
+   {label:'Help',submenu:[{label:'About INDUS RELAY',click:()=>dialog.showMessageBox(win,{type:'info',title:'INDUS RELAY',message:'INDUS RELAY Desktop '+app.getVersion(),detail:'Private visible team collaboration. Development preview. Approved screen sharing, calls and file exchange. No remote control or unattended access.'})}]}
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
  }
