@@ -86,6 +86,12 @@ try{
  await cue(guest,'send');
  await until(()=>inspect('document.querySelector("main").textContent==="Hello <strong>team</strong>"'));
  assert.equal(await inspect('document.querySelector("main").childElementCount'),0);
+ await owner.click('.follow');
+ await guest.click('[data-move=right]');
+ await until(()=>inspect('document.querySelector("main").style.textAlign==="right"'));
+ await owner.click('.follow');
+ await until(()=>inspect('document.querySelector("main").style.textAlign===""'));
+ console.log('PASS native formatting opt-in and reset');
  await inspect('document.querySelector("#pin").click()');
  await until(()=>view.isAlwaysOnTop());
  await inspect('document.querySelector("#opacity").value=80;document.querySelector("#opacity").dispatchEvent(new Event("input"))');

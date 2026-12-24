@@ -17,11 +17,20 @@ export function attachPresenter(owner,getOrigin){
     if(win && content && ready)
       win.webContents.send('presenter:content',...content);
   }
-  function update(event,source,text){
+  function update(event,source,text,format){
     if(event.sender!==wc || !event.senderFrame || event.senderFrame!==wc.mainFrame ||
        !allowedNavigation(event.senderFrame.url,getOrigin()))return;
     if(typeof source!=='string'||source.length>180||typeof text!=='string'||text.length>500)return reset();
-    content=[source,text];
+    let style=null;
+    if(typeof format==='string' && format.length<=160 && format){
+      try{
+        const {size,opacity,color,x,y}=JSON.parse(format);
+        const within=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+        if(within(size,18,80)&&within(opacity,70,100)&&within(x,-1,1)&&within(y,-1,1)&&
+           typeof color==='string'&&/^#[a-f0-9]{6}$/i.test(color))style={size,opacity,color,x,y};
+      }catch{}
+    }
+    content=[source,text,style];
     render();
   }
   function action(event,op,value){

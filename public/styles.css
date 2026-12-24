@@ -36,3 +36,41 @@
 .cues label{display:flex;align-items:center;gap:6px;font-size:14px}
 .cues select{width:auto;padding:7px}
 .cues [data-view=incoming]{margin-top:10px}
+
+.device-note{padding:16px;color:#445367;line-height:1.55}
+.cues{scroll-margin-top:12px}
+.cues [data-view=controller]{background:linear-gradient(155deg,#351976,#7655e9 38%,#edddfa 79%,#fce6dc);max-width:650px;margin:16px auto 0;padding:clamp(10px,3vw,22px);border-radius:22px;display:grid;gap:14px;min-width:0;color:#191f37}
+.studio-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:white}
+.studio-head strong{font-size:22px;letter-spacing:-.6px}
+.studio-head span{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.studio-head span:before{content:"";width:8px;height:8px;background:#7af5bd;border-radius:50%}
+.studio-card{background:white;padding:clamp(12px,3vw,20px);border-radius:16px;box-shadow:0 5px 20px #28176619;min-width:0;display:grid;gap:14px;font-weight:650}
+.studio-card label{display:flex;flex-wrap:wrap;justify-content:space-between;font-weight:650;gap:6px}
+.studio-card label:has(input[type=checkbox]){justify-content:flex-start}
+.studio-card output{color:#5831c2;background:#f1ebff;padding:3px 9px;border-radius:10px;white-space:nowrap}
+.studio-card input,.follow-label input{accent-color:#7040dc}
+.studio-card input[type=range]{flex:1 0 100%;min-width:0;height:28px;margin:0;padding:0;cursor:pointer}
+.studio-card input[type=color]{width:46px;height:40px;border:1px solid #d7d5e5;padding:2px;border-radius:9px}
+.cues input[type=checkbox]{width:18px;height:18px;margin:0}
+.studio-card textarea{margin:0;border-color:#d4d1e2;min-height:130px;font-weight:400;width:100%;min-width:0}
+.studio-card small{color:#555a70;font-weight:450;line-height:1.5}
+.studio-card .primary{background:#532ab5;color:white}
+.studio-card .secondary,.pad button{border-radius:10px;background:#ede9fa;color:#301f78}
+.sample{height:94px;padding:8px;border-radius:10px;overflow:auto;font-weight:600}
+.pad{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,48px));justify-content:center}
+.pad button{min-height:44px;font-size:21px;border:0;cursor:pointer}
+.pad button:first-child,.pad button:last-child{grid-column:2}
+.pad button:nth-child(2){grid-column:1}
+.pad button:hover{background:#d5c8ff}
+.cues .follow-label{margin:14px 0}
+.cue-output{min-height:210px}
+@media(max-width:480px){.cues{padding:12px}.studio-card .cue-row button{flex:1}.studio-card{grid-template-columns:minmax(0,1fr)}.cues [data-view=controller]{grid-template-columns:minmax(0,1fr)}}
+
+.cues.focused{position:fixed;inset:0;background:#f6f5fc;overflow:auto;z-index:15;padding:clamp(12px,3vw,28px);overscroll-behavior:contain}
+.cues.focused>.cue-row,.cues.focused>.cue-status{max-width:650px;margin:0 auto 8px}
+.cues.focused>.cue-row{background:#f6f5fc;position:sticky;top:0;z-index:2;padding:8px 0}
+.cues.focused .cue-output{min-height:50vh;max-height:68vh}
+body:has(.cues.focused){overflow:hidden}
+.cues.focused [data-view=display]{max-width:1200px;margin:auto}
+
+#toast:not(:empty){z-index:30}

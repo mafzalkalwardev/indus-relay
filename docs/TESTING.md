@@ -1,3 +1,17 @@
+## Controller Edition 0.5.0
+
+1. Open the same HTTPS workspace in Windows and on your phone using different accounts. Windows users can select Workspace → Connect to HTTPS workspace. Create or join a session and approve the member.
+2. On the phone select Request to send prompts. On the PC select Allow prompts. The phone enters the controller. Exit focus returns to the chat layout. The PC can use Focus view or Presenter → Show presenter window in the desktop client.
+3. Start with Send prompt. Turn on Live typing to share edits automatically after a short pause. Your current draft is shared when you enable it. Clear display erases the draft and remote prompt. Dictate uses browser speech recognition where supported and pauses live typing. Review and send. If unavailable, turn off live typing and use the keyboard microphone.
+4. On the PC turn on Follow sender formatting. Change colour, size (18–80 px), opacity (70–100%) and text position from the phone. Turn following off to return to local controls. Positioning stays inside the visible display. Only the PC can move, open or pin the native window. Disconnect prompts or Stop prompts ends delivery.
+5. Under Devices, an owner can check open sessions and end one after confirmation. Ending clears session messages. Use Refresh to update the list. Receiving recently means a registered receiver contacted the service in the last 15 seconds.
+
+### Optional managed receivers
+
+Standard accounts work without device assignment. Assign device immediately restricts prompt reception for that account to activated profiles. Choose an existing email, name and lifetime. Privately give the one-time code to the assigned user. On the receiving PC, sign in to the same workspace, choose Devices → Activate here and paste the code. Return to Sessions for approval. Device codes are independent of account enrollment keys and do not replace sign-in or room approval.
+
+Registration uses a random HttpOnly cookie for the browser profile, not a hardware ID. Clearing cookies or changing profile requires a new code. Rotating invalidates the old credential. Revoking or expiry blocks that registration on the next prompt check. The account remains managed even if all registrations expire. Issue another code to restore access. Account-only recovery snapshots do not preserve the device registry. Before opening a restored server to users, reassign managed accounts or restore the complete database.
+
 ## Windows desktop 0.4.1 with server 0.4.0
 
 Choose Workspace → Connect to HTTPS workspace on the PC. Open that same address on the phone with a separate account. Follow the approval steps below. On the receiving PC choose Presenter → Show presenter window. Drag its Windows title bar to move it. Choose Always on top to pin or unpin. Adjust size and opacity (70–100%) locally.

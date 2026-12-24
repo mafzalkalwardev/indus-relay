@@ -16,7 +16,7 @@ export function createCues(store, now=Date.now) {
       }
     }
   }
-  function exchange(user,token,id,{op,tab,request,body,ack}) {
+  function exchange(user,token,id,{op,tab,request,body,ack,style},authorize=()=>{}) {
     sweep();
     const room = store.room(user,id);
     check(room.status==='active' && room.expires>now() && ['host','approved'].includes(room.access),403);
@@ -38,6 +38,7 @@ export function createCues(store, now=Date.now) {
         sessions.delete(id);
         return {role:'idle'};
       }
+      authorize();
       s.display=participant;
       s.until=room.expires;
     }
@@ -50,16 +51,29 @@ export function createCues(store, now=Date.now) {
       sessions.delete(id);
       return {role:'idle'};
     }
-    if (op==='send') {
+    if(display && op==='poll'){
+      try{authorize()}catch(error){sessions.delete(id);throw error}
+    }
+    if (op==='send' || op==='style') {
       check(sender && s.display);
-      check(typeof body==='string' && body.length<=500,400);
-      s.body=body.trim();
+      if(style!==undefined){
+        check(style && typeof style==='object',400);
+        const {size,opacity,color,x,y}=style;
+        const between=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+        check(between(size,18,80)&&between(opacity,70,100)&&between(x,-1,1)&&between(y,-1,1)&&
+          typeof color==='string'&&/^#[a-f0-9]{6}$/i.test(color),400);
+      }
+      if(op==='send'){
+        check(typeof body==='string' && body.length<=500,400);
+        s.body=body.trim();
+      }else check(style!==undefined,400);
+      if(style)s.style={size:style.size,opacity:style.opacity,color:style.color,x:style.x,y:style.y};
       s.revision++;
     } else check(['request','accept','poll'].includes(op),400);
     if (display && ack===s.revision) s.ack=ack;
     (sender?s.sender:s.display).until=participant.until;
     return {request:s.id,role:display?'display':s.display?'controller':'waiting',
-      revision:s.revision,ack:s.ack,...(display?{body:s.body}:{})};
+      revision:s.revision,ack:s.ack,...(display?{body:s.body,style:s.style}:{})};
   }
   return {exchange,sweep};
 }

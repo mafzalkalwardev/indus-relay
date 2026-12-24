@@ -1,3 +1,4 @@
+import {devices} from './devices.mjs';
 import {createCues} from './cues.mjs';
 import {relayConfig} from './ice.mjs';
 import {createShares} from './shares.mjs';
@@ -20,7 +21,7 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
  if(publicOrigin){const u=new URL(publicOrigin);if(u.protocol!=='https:'||u.origin!==publicOrigin)throw new Error('RELAY_PUBLIC_ORIGIN must be a bare HTTPS origin.')}
  const store=new Store(database),limits=new Map();
  const shares=createShares(store), cues=createCues(store);
- const ice=relayConfig();
+ const ice=relayConfig(), registry=devices(store,Boolean(publicOrigin));
  function limit(key,max,ms=60000){const t=Date.now(),old=limits.get(key);if(old&&old.until>t){if(old.count>=max)throw new HttpError(429,'Too many requests. Please wait and retry.');old.count++}else limits.set(key,{count:1,until:t+ms})}
  const upkeep=setInterval(()=>{try{store.maintenance();shares.sweep();cues.sweep();for(const [k,v] of limits)if(v.until<Date.now())limits.delete(k)}catch(e){console.error('Maintenance failed:',e.message)}},60000);upkeep.unref();
  const server=http.createServer(async(req,res)=>{
@@ -34,7 +35,7 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
     if(method!=='GET'&&method!=='POST')throw new HttpError(405,'Method not allowed.');
     if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'Request origin is not allowed.');
     store.maintenance();
-    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.4.0'});
+    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.5.0'});
     if(method==='GET'&&path==='/api/setup')return json(res,200,{initialized:store.initialized()});
     if(method==='POST'&&['/api/setup','/api/login','/api/register'].includes(path)){
      limit('auth:'+ip,30);const b=await body(req);let result;
@@ -44,6 +45,14 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
     }
     const token=cookieToken(req.headers.cookie),user=store.auth(token);
     if(!user)throw new HttpError(401,'Sign in with an active enrollment.');
+    if(path==='/api/devices'){
+     if(method==='GET')return json(res,200,registry.list(user,req.headers.cookie));
+     limit('devices:'+user.id,20);
+     const data=await body(req),current=store.auth(token);
+     if(!current)throw new HttpError(401,'Session expired.');
+     const {cookie,...result}=registry.change(current,data);
+     return json(res,200,result,cookie?{'Set-Cookie':cookie}:{});
+    }
     if(method==='GET'&&path==='/api/me')return json(res,200,{user});
     if(method==='POST'&&path==='/api/logout'){store.logout(token,user);return json(res,200,{ok:true},{'Set-Cookie':sessionCookie('',Boolean(publicOrigin),true)})}
     if(method==='GET'&&path==='/api/rooms')return json(res,200,{rooms:store.rooms(user)});
@@ -54,12 +63,12 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
     if(method==='GET'&&path==='/api/audit')return json(res,200,{audit:store.auditLog(user),stats:store.stats(user)});
     const match=path.match(/^\/api\/rooms\/([a-f0-9-]{36})(?:\/(invite|decision|messages|end|share|cues))?$/);
     if(match){const [,id,action]=match;if(method==='GET'&&!action)return json(res,200,{room:store.room(user,id)});
-     if(method==='POST'){limit((action==='cues'?'cues:':'roomwrite:')+user.id,120);const b=await body(req);
+     if(method==='POST'){limit((action==='cues'?'cues:':'roomwrite:')+user.id,action==='cues'?300:120);const b=await body(req);
       if(action==='share'||action==='cues'){
        const current=store.auth(token);
        if(!current)throw new HttpError(401,'Session expired.');
        store.maintenance();
-       if(action==='cues')return json(res,200,cues.exchange(current,token,id,b));
+       if(action==='cues')return json(res,200,cues.exchange(current,token,id,b,()=>registry.requireReceiver(current,req.headers.cookie)));
        const result=shares.exchange(current,token,id,b);
        if(b.op==='setup')return json(res,200,ice());
        return json(res,200,result);
