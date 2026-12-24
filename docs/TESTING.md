@@ -1,3 +1,13 @@
+## Presenter prompts in 0.4.0
+
+1. Open the same server on two devices with different accounts. The host creates a room, the member requests to join with the invite and the host approves. Keep both devices in the active room.
+2. On the phone select **Request to send prompts**. On the PC check the sender name, decline once, then repeat and choose **Allow prompts**.
+3. Type or dictate with your phone keyboard, review the draft and select **Send prompt**. Confirm that the PC displays the same text inside RELAY. The receipt means the foreground receiver updated the panel. It cannot prove someone read it.
+4. Adjust size, alignment and theme on the PC. Send a replacement, then choose **Clear display**. Try **Stop prompts** from either side. A fresh request and approval are required to restart.
+5. Close one device for more than 15 seconds. Check the other returns to idle. If another tab is busy, close that tab and wait for expiry. A pending request expires after one minute.
+
+The service holds the latest prompt in memory, separate from chat. Prompts use HTTPS in production and are readable by the server. Keep sensitive data out of prompts. Keyboard dictation depends on the phone and its privacy settings.
+
 # INDUS RELAY 0.3.1 pilot
 
 ## Which screen do you want to see?

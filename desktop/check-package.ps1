@@ -14,7 +14,7 @@ try {
     foreach ($item in $listener) {
       $url = "http://127.0.0.1:$($item.LocalPort)"
       $health = Invoke-RestMethod "$url/api/health" -TimeoutSec 4
-      if ($health.version -eq '0.3.1' -and $health.product -eq 'indus-relay' -and (Invoke-RestMethod "$url/api/setup").initialized -eq $false) {
+      if ($health.version -eq '0.4.0' -and $health.product -eq 'indus-relay' -and (Invoke-RestMethod "$url/api/setup").initialized -eq $false) {
         Write-Host 'PASS packaged foreground window, local health, clean setup'
         return
       }
