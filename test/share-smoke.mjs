@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createApp } from '../server/app.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright-core');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
+const browser = await chromium.launch({ args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'], executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
 const { store, server } = createApp();
 try {
   const host = store.setup({ email:'host@example.test', password:randomUUID(), name:'Host' });
@@ -21,8 +21,15 @@ try {
     await context.addCookies([{ name:'relay_session', value:session.token, url }]);
     const p = await context.newPage();
     p.setDefaultTimeout(12000);
-    p.on('pageerror', e => errors.push(e.message));
+    p.on('pageerror', e => {console.error(e.message); errors.push(e.message);});
+    p.on('response',r=>{if(r.status()>=400 && r.url().includes('/share')) console.log('signaling status',r.status());});
     await p.addInitScript(() => {
+      const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async options => {
+        const stream = await acquire(options);
+        window.devices = stream.getTracks();
+        return stream;
+      };
       navigator.mediaDevices.getDisplayMedia = async options => {
         if (options.audio !== false) throw Error('No audio permitted');
         if (window.cancelNext) throw new DOMException('Cancelled','NotAllowedError');
@@ -53,6 +60,56 @@ try {
     await click(b,'Accept screen');
     await click(a,'Choose screen');
   };
+  await ready(a);
+  const payload = Buffer.alloc(512 * 1024 + 97, 67);
+  async function sendFile() {
+    const picker = a.waitForEvent('filechooser');
+    await click(a,'Send file');
+    await (await picker).setFiles({name:'demo.txt',mimeType:'text/plain',buffer:payload});
+  }
+  await sendFile();
+  await click(b,'Decline');
+  await ready(a);
+  await sendFile();
+  await click(b,'Accept file');
+  const pending = b.waitForEvent('download');
+  await click(b,'Save file');
+  const download = await pending;
+  assert.equal(download.suggestedFilename(),'demo.txt');
+  const { readFile } = await import('node:fs/promises');
+  assert.ok((await readFile(await download.path())).equals(payload));
+  await click(b,'Done');
+  await ready(a);
+  console.log('PASS file rejection and byte-exact multi-chunk download');
+  for (const mode of ['Voice','Video']) {
+    await click(a,mode+' call');
+    await click(b,'Accept call');
+    const enable = mode === 'Voice' ? 'Enable microphone' : 'Enable camera and mic';
+    await click(a,enable);
+    await click(b,enable);
+    for (const page of [a,b]) {
+      await page.waitForFunction(want => {
+        const v = document.querySelector('video');
+        const sound = document.querySelector('audio');
+        return sound.srcObject?.getAudioTracks().length === 1 && sound.currentTime > 0 &&
+          (!want || (v.srcObject?.getVideoTracks().length === 1 && v.videoWidth > 0));
+      },mode === 'Voice' ? 0 : 1).catch(async e => {
+        for(const p of [a,b]) console.log(await p.evaluate(()=>[document.querySelector('.screen-panel')?.innerText,
+          document.querySelector('#toast')?.innerText,document.querySelector('audio')?.currentTime,document.querySelector('video')?.videoWidth]));
+        throw e;
+      });
+    }
+    await click(a,'Mute');
+    await click(a,'Unmute');
+    if (mode === 'Video') {
+      await click(b,'Pause camera');
+      await click(b,'Resume camera');
+    }
+    await click(a,'Hang up');
+    await ready(b);
+    for (const page of [a,b]) assert.equal(await page.evaluate(() => window.devices.every(t=>t.readyState === 'ended')),true);
+    console.log('PASS '+mode+' call, media playback and device shutdown');
+  }
   await click(a,'Share screen');
   await click(b,'Decline');
   await ready(a);
@@ -76,7 +133,7 @@ try {
   await b.waitForFunction(() => document.querySelector('video')?.videoWidth === 320);
   store.end(guest.user,room.id);
   await a.waitForFunction(() => window.track.readyState === 'ended');
-  await b.locator('video').waitFor({state:'detached'});
+  await b.locator('video').first().waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
   console.log('PASS decline, cancel, real WebRTC with synthetic video, chat, mobile width, stop and room closure');
 } finally {

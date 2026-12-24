@@ -5,7 +5,7 @@ import {resolve, extname, sep} from 'node:path';
 import {Store} from './store.mjs';
 import {secret,equal,cookieToken,sessionCookie,HttpError} from './security.mjs';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8','.ttf':'font/ttf'};
-const baseHeaders={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"};
+const baseHeaders={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(self), microphone=(self), display-capture=(self), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"};
 function json(res,status,data,headers={}){res.writeHead(status,{...baseHeaders,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data))}
 async function body(req){
  if(!(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))throw new HttpError(415,'JSON body required.');
@@ -31,7 +31,7 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
     if(method!=='GET'&&method!=='POST')throw new HttpError(405,'Method not allowed.');
     if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'Request origin is not allowed.');
     store.maintenance();
-    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.1.0'});
+    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.2.0'});
     if(method==='GET'&&path==='/api/setup')return json(res,200,{initialized:store.initialized()});
     if(method==='POST'&&['/api/setup','/api/login','/api/register'].includes(path)){
      limit('auth:'+ip,30);const b=await body(req);let result;

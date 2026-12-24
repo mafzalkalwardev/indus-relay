@@ -16,3 +16,6 @@
 .screen-panel>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px}
 .screen-panel strong{flex:1 1 175px;overflow-wrap:anywhere;font-size:14px}
 .screen-panel video:not([hidden]){display:block;width:100%;max-height:55vh;background:#102626;object-fit:contain}
+
+.screen-panel .local-camera:not([hidden]){max-width:152px;max-height:106px;margin:8px 16px;border-radius:8px}
+.screen-panel>div>button{min-height:40px;white-space:normal}

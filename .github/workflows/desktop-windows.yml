@@ -1,6 +1,8 @@
 name: Desktop Windows preview
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-windows.yml']
   push:
     branches: [main]
     paths:
@@ -61,3 +63,6 @@ jobs:
             desktop/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+      - name: Test clean install and uninstall on disposable runner
+        timeout-minutes: 4
+        run: ./desktop/check-install.ps1

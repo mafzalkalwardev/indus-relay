@@ -2,16 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { HttpError, digest } from './security.mjs';
 
 function requireState(ok, status = 409) {
-  if (!ok) throw new HttpError(status, 'Screen share unavailable. Request a new share.');
+  if (!ok) throw new HttpError(status, 'Activity unavailable. Start a new request.');
 }
 
-function videoOnly(sdp, direction) {
+function description(sdp, direction, kind) {
   requireState(typeof sdp === 'string' && sdp.length <= 14000, 400);
   const lines = sdp.split(/\r?\n/);
   const media = lines.filter(line => line.startsWith('m='));
   const directions = lines.filter(line => /^a=(sendonly|recvonly|inactive|sendrecv)$/.test(line));
-  requireState(lines[0] === 'v=0' && media.length === 1 && media[0].startsWith('m=video ')
-    && directions.length === 1 && directions[0] === 'a=' + direction, 400);
+  const expected = {screen:['video'], voice:['audio'], video:['audio','video'], file:['application']}[kind];
+  requireState(lines[0] === 'v=0' && media.length === expected.length &&
+    expected.every((name,i) => media[i].startsWith('m=' + name + ' ')), 400);
+  if (kind !== 'file') {
+    requireState(directions.length === media.length &&
+      directions.every(d => d === 'a=' + (kind === 'screen' ? direction : 'sendrecv')), 400);
+  }
   return sdp;
 }
 
@@ -26,7 +31,7 @@ export function createShares(store, now = Date.now) {
       }
     }
   }
-  function exchange(user, token, id, { op, tab, share, sdp }) {
+  function exchange(user, token, id, { op, tab, share, sdp, kind = 'screen', file }) {
     requireState(typeof tab === 'string' && /^[a-f0-9-]{36}$/.test(tab), 400);
     const room = store.room(user, id);
     requireState(room.status === 'active' && room.expires > now() &&
@@ -37,7 +42,14 @@ export function createShares(store, now = Date.now) {
     const time = now();
     if (op === 'request') {
       requireState(!s);
-      s = { id: randomUUID(), sender: user.id, senderKey: key,
+      requireState(['screen','voice','video','file'].includes(kind),400);
+      if (kind === 'file') {
+        requireState(file && typeof file.name === 'string' && file.name.length <= 120 &&
+          /^[a-z0-9 _().-]+\.(txt|csv|pdf|png|jpe?g|webp|docx|xlsx|pptx)$/i.test(file.name) &&
+          !file.name.startsWith('.') && Number.isSafeInteger(file.size) && file.size > 0 &&
+          file.size <= 10485760 && typeof file.hash === 'string' && /^[a-f0-9]{64}$/.test(file.hash),400);
+      }
+      s = { kind, file:kind === 'file' ? {name:file.name,size:file.size,hash:file.hash} : undefined, id: randomUUID(), sender: user.id, senderKey: key,
         senderUntil: time + 12000, viewerUntil: Infinity, deadline: time + 60000 };
       sessions.set(id, s);
     }
@@ -59,15 +71,15 @@ export function createShares(store, now = Date.now) {
       s.deadline = time + 90000;
     } else if (op === 'offer') {
       requireState(sender && s.viewerKey && !s.offer);
-      s.offer = videoOnly(sdp, 'sendonly');
+      s.offer = description(sdp, 'sendonly', s.kind);
     } else if (op === 'answer') {
       requireState(!sender && s.viewerKey && s.offer && !s.answer);
-      s.answer = videoOnly(sdp, 'recvonly');
+      s.answer = description(sdp, 'recvonly', s.kind);
       s.deadline = room.expires;
     } else requireState(op === 'poll' || op === 'request', 400);
     if (sender) s.senderUntil = time + 12000;
     else if (s.viewerKey) s.viewerUntil = time + 12000;
-    return { role: sender ? 'sender' : 'viewer', share: s.id,
+    return { role: sender ? 'sender' : 'viewer', share: s.id, kind: s.kind, file: s.file,
       accepted: Boolean(s.viewerKey), sdp: sender ? s.answer : s.offer };
   }
   return { exchange, sweep };

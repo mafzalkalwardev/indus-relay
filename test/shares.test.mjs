@@ -72,3 +72,21 @@ test('share endpoint enforces origin, authentication, revocation and room closur
   assert.equal(await send(guest.token),401);
   assert.equal(await send(host.token),403);
 });
+
+test('file and call requests enforce size, names and agreed media', t => {
+  const { store, host, guest, id, approve } = fixture(t);
+  approve();
+  const a=randomUUID(), b=randomUUID();
+  const {exchange}=createShares(store);
+  const send = data=>exchange(host.user, host.token, id, {tab:a,...data});
+  const file={name:'sample.txt',size:5,hash:'a'.repeat(64)};
+  for (const change of [{name:'../sample.txt'},{name:'test.exe'},{size:0},{size:10485761},{hash:'bad'}]) {
+    assert.throws(()=>send({op:'request',kind:'file',file:{...file,...change}}));
+  }
+  for (const kind of ['voice','video','file']) {
+    const {share}=send({op:'request',kind,file});
+    exchange(guest.user,guest.token,id,{op:'accept',share,tab:b});
+    assert.throws(()=>send({op:'offer',share,sdp:'v=0\\r\\nm=video 9 RTP/AVP 96\\r\\na=sendonly\\r\\n'}));
+    send({op:'stop',share});
+  }
+});

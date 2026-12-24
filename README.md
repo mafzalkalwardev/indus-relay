@@ -20,6 +20,8 @@ INDUS RELAY connects authenticated teammates in a normal, visible browser worksp
 - Normal browser/PWA interface and separate Electron desktop application with a visible workspace.
 - SQLite persistence with no external runtime dependency or paid API.
 
+**0.2.0 pilot** — See the [testing guide](docs/TESTING.md) for approved calls, direct file exchange and screen sharing. Use only test data until independent review.
+
 No hidden overlay, remote commands, capture avoidance, unattended agent, endpoint-security changes, hardware fingerprint or monitoring. This is a collaborative workspace, not a remote desktop or covert prompting tool.
 
 ## Who made it
@@ -72,7 +74,7 @@ npm --prefix desktop run smoke
 npm --prefix desktop run package:win
 ```
 
-The preview installer, when the Windows workflow succeeds, is published as a GitHub Actions artifact. It is unsigned: verify the reported SHA-256 and only install from the trusted repository. There is no Windows service, autostart, hidden agent, screen capture, file transfer, remote control or unattended access. See [desktop scope and acceptance](docs/DESKTOP.md).
+The preview installer, when the Windows workflow succeeds, is published as a GitHub Actions artifact. It is unsigned: verify the reported SHA-256 and only install from the trusted repository. There is no Windows service, autostart, hidden agent, remote control or unattended access. See [desktop scope and acceptance](docs/DESKTOP.md).
 
 ## Verification
 
@@ -86,7 +88,7 @@ The preview installer, when the Windows workflow succeeds, is published as a Git
 A self-hosted, consent-based collaboration workspace for office teams and presenters, allowing named, authorized participants to exchange text in a normal browser session.
 
 ### What can INDUS RELAY do?
-Manage licenses, authenticate members, request and approve a session, exchange two-way messages, end access and review audit metadata.
+Manage licenses, authenticate members, request and approve a session, exchange two-way messages, request calls, share a window, transfer a file, end access and review audit metadata.
 
 ### Who is INDUS RELAY for?
 Office teams, accessibility users, remote support and presentation collaborators using regular visible communication.
