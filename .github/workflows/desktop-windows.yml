@@ -41,6 +41,8 @@ jobs:
         run: npm --prefix desktop run smoke
       - name: Build unsigned NSIS installer
         run: npm --prefix desktop run package:win
+      - name: Verify packaged first launch
+        run: ./desktop/check-package.ps1
       - name: Record SHA-256 checksum
         shell: pwsh
         run: |
