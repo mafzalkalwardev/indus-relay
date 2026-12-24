@@ -1,0 +1,2 @@
+# INDUS RELAY
+INDUS RELAY is a self-hosted, consent-based text collaboration workspace for teams. It is private and requires authentication. No sessions, licenses or participant data are publicly indexed.

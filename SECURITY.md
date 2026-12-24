@@ -1,0 +1,4 @@
+# Security policy
+Report privately to the repository owner; never include credentials or customer messages in issues. Supported: 0.1.x development preview. Runtime secrets and SQLite data are excluded from git.
+
+Local development binds to loopback; a production-like deployment must use a trusted HTTPS reverse proxy and keep Node inaccessible directly. No public Internet deployment or independent penetration test has been completed. SQLite data is not encrypted at rest: use owner-restricted storage and disk encryption. Do not proxy to arbitrary origins; set the public origin explicitly. Sessions have bounded lifetime, enrollment licenses are limited, and message content is removed at session end (filesystem-level secure deletion and deletion from external backups are not guaranteed). No external service receives messages. See docs/ARCHITECTURE.md.
