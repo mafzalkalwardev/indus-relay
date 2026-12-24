@@ -90,3 +90,44 @@ test('file and call requests enforce size, names and agreed media', t => {
     send({op:'stop',share});
   }
 });
+
+test('three activities are independent and connection setup requires both approvals', t => {
+  const { store, host, guest, id, approve } = fixture(t);
+  const { exchange } = createShares(store);
+  const a = randomUUID(), b = randomUUID();
+  const call=(who,tab,data)=>exchange(who.user,who.token,id,{tab,...data});
+  assert.throws(()=>call(guest,b,{op:'sync'}));
+  approve();
+  assert.throws(()=>call(host,a,{op:'request',lane:'file',kind:'voice'}));
+  for (const lane of ['call','screen','file']) {
+    const {share}=call(host,a,{op:'request',lane,kind:lane==='call'?'video':lane,
+      file:{name:'doc.txt',hash:'a'.repeat(64),size:123}});
+    assert.throws(()=>call(host,a,{op:'setup',lane,share}));
+    call(guest,b,{op:'accept',lane,share});
+    assert.throws(()=>call(host,randomUUID(),{op:'setup',lane,share}));
+    assert.doesNotThrow(()=>call(host,a,{op:'setup',lane,share}));
+  }
+  const before=call(host,a,{op:'sync'});
+  assert.throws(()=>call(guest,b,{op:'stop',lane:'call',share:before.file.share}));
+  call(guest,b,{op:'stop',lane:'screen',share:before.screen.share});
+  const after=call(host,a,{op:'sync'});
+  assert.equal(after.screen.role,'idle');
+  assert.deepEqual(after.file,before.file);
+  assert.deepEqual(after.call,before.call);
+  store.end(host.user,id);
+  assert.throws(()=>call(guest,b,{op:'sync'}));
+});
+
+import { relayConfig } from '../server/ice.mjs';
+test('direct by default, ephemeral relay credentials, invalid settings fail closed',()=>{
+  assert.deepEqual(relayConfig({})(),{iceServers:[]});
+  const env={RELAY_TURN_URLS:'turn:example.test:3478?transport=udp,turns:example.test:5349',RELAY_TURN_SECRET:randomUUID(),RELAY_TURN_ONLY:'true'};
+  const config=relayConfig(env);
+  const first=config(),second=config();
+  assert.equal(first.iceTransportPolicy,'relay');
+  assert.equal(first.iceServers[0].urls.length,2);
+  assert.notEqual(first.iceServers[0].credential,second.iceServers[0].credential);
+  assert.ok(!JSON.stringify(first).includes(env.RELAY_TURN_SECRET));
+  assert.throws(()=>relayConfig({...env,RELAY_TURN_URLS:'https://example.com'}));
+  assert.throws(()=>relayConfig({...env,RELAY_TURN_SECRET:''}));
+});
