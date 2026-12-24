@@ -1,7 +1,7 @@
 # Project status
 type: web
 repo: https://github.com/mafzalkalwardev/indus-relay (main published)
-live: local only
+live: managed HTTPS pilot
 
 - [x] 0 intake — done
 - [x] 1 docs — done
@@ -31,7 +31,11 @@ live: local only
 
 ## Central deployment
 Windows run 51494599192 supersedes the earlier timeout. Electron two-user testing, installer build and packaged first launch passed. Full installation and physical-device testing remain open.
-The managed HTTPS entrypoint and SQLite volume configuration are prepared. Local TLS testing passed with two clients and two backend restarts. Live hosting account and real external device validation remain pending. See deploy/README.md.
+The managed HTTPS entrypoint and SQLite volume configuration are prepared. Local TLS testing passed with two clients and two backend restarts. Railway reports a successful deployment. Physical device validation remains pending. See deploy/README.md.
+
+
+## Operations review (#5)
+Two local account recovery tests passed with isolated fixtures. See docs/RECOVERY.md. Production restore, capacity measurement and independent review remain pending.
 
 ## Browser sharing preview
 Approved two-person rooms support explicit video-only direct sharing in compatible browsers. See docs/SCREEN_SHARING.md. Automated synthetic Chrome testing passed. Real source selection, physical-device testing and production rollout are pending. Desktop permissions are unchanged.
