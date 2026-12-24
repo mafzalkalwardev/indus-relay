@@ -1,6 +1,6 @@
 'use strict';
 const app=document.querySelector('#app'),modal=document.querySelector('#modal'),modalInner=document.querySelector('#modal-inner'),toastEl=document.querySelector('#toast');
-const state={user:null,initialized:null,authMode:'login',tab:'sessions',rooms:[],room:null,roomId:null,invites:new Map(),licenses:[],audit:[],stats:null,draft:'',textSize:'normal',online:true,epoch:0};
+const state={devices:{},user:null,initialized:null,authMode:'login',tab:'sessions',rooms:[],room:null,roomId:null,invites:new Map(),licenses:[],audit:[],stats:null,draft:'',textSize:'normal',online:true,epoch:0};
 const mediaPanel=screenPanel(api,notify), prompts=presenterPanel(api,notify);
 function mountShare(room){mediaPanel(room);prompts(room)}
 let toastTimer,polling=false;
@@ -21,24 +21,39 @@ async function api(path,method='GET',data={}){
  if(!response.ok){const e=new Error(result.error||'Request failed.');e.status=response.status;throw e}return result;
 }
 function formError(form,e){const error=form.querySelector('.err');if(error)error.textContent=e.message||String(e);else notify(e.message||String(e))}
-function signOutLocal(message){mountShare(null);state.epoch++;state.user=null;state.authMode='login';state.room=null;state.roomId=null;state.rooms=[];state.invites.clear();state.draft='';state.licenses=[];state.audit=[];state.stats=null;if(modal.open)modal.close();renderAuth();if(message)notify(message)}
+function signOutLocal(message){mountShare(null);state.epoch++;state.devices={};state.user=null;state.authMode='login';state.room=null;state.roomId=null;state.rooms=[];state.invites.clear();state.draft='';state.licenses=[];state.audit=[];state.stats=null;if(modal.open)modal.close();renderAuth();if(message)notify(message)}
 function renderAuth(){
  const mode=!state.initialized?'setup':state.authMode,setup=mode==='setup',enroll=mode==='register';
  const heading=setup?'Set up your workspace':enroll?'Join your workspace':'Sign in';
  app.innerHTML='<div class="auth"><section class="auth-intro">'+brand()+'<div class="auth-copy"><div class="label">Private team communication</div><h1>Every conversation, with consent.</h1><p>Connect a workstation and an authorized teammate in a clearly visible, two-way workspace. No unattended access.</p></div><div class="auth-steps"><div><b>1</b> Create a session</div><div><b>2</b> Approve your participant</div><div><b>3</b> Exchange messages and end anytime</div></div></section><section class="auth-panel"><div class="auth-card"><div class="label">'+(setup?'First-time configuration':'Account access')+'</div><div><h2>'+heading+'</h2><p>'+(setup?'Create the owner account using the one-time setup token from the server terminal.':enroll?'Ask your workspace owner for an enrollment license.':'Use the account issued for your INDUS RELAY workspace.')+'</p></div><form id="auth-form" class="auth-form" data-form="'+mode+'">'+(setup?field('token','Setup token',{type:'password',auto:'off',length:128}):'')+((setup||enroll)?field('name','Display name',{auto:'name',length:60,placeholder:'Your name'}):'')+field('email','Email address',{type:'email',auto:'email',length:120,placeholder:'you@example.com'})+field('password','Passphrase',{type:'password',auto:setup||enroll?'new-password':'current-password',length:128,hint:setup||enroll?'At least 12 characters. Use a unique passphrase.':undefined})+(enroll?field('license','Enrollment license',{auto:'off',length:128,placeholder:'RL-…'}):'')+'<div class="err" role="alert"></div><button class="primary full" type="submit">'+(setup?'Create owner account':enroll?'Enroll and sign in':'Sign in')+'</button></form>'+(!setup?'<div class="auth-switch">'+(enroll?'Already enrolled? '+button('Sign in','auth-login','text-button'):'Have an enrollment license? '+button('Enroll','auth-register','text-button'))+'</div>':'')+'<small>INDUS RELAY · Self-hosted workspace</small></div></section></div>';
 }
+function renderDevices(){
+ const d=state.devices;
+ const action=(name,key,id)=>button(name,key,'outline','data-id="'+esc(id)+'"');
+ const rows=(d.rows||[]).map(r=>{
+   const inactive=r.revoked||r.expires<=Date.now();
+   const status=r.revoked?'Revoked':inactive?'Expired':!r.registered?'Awaiting activation':r.seen>Date.now()-15000?'Receiving recently':'Registered';
+   return '<div class="license-row"><div><h3>'+esc(r.label)+'</h3><small>'+esc(r.email)+' · expires '+esc(fmt(r.expires))+'</small></div>'+pill(status,inactive?'closed':'online')+
+     (inactive?'':'<div class="row">'+action('Rotate code','device-rotate',r.id)+action('Revoke device','device-revoke',r.id)+'</div>')+'</div>';
+ }).join('');
+ const rooms=(d.rooms||[]).map(r=>'<div class="license-row"><div><h3>'+esc(r.title)+'</h3><small>'+esc(r.name)+' · '+esc(r.status)+'</small></div>'+action('End session','device-end',r.id)+'</div>').join('');
+ const admin=state.user.role==='admin';
+ return '<div class="heading"><div><h1>Receiver devices</h1><p>'+esc(d.active?'Activated here · '+d.active.label:d.managed?'Enter your assigned code to receive prompts here.':'Standard access · no device code required.')+'</p></div><div class="actions">'+button('Activate here','device-activate','primary')+button('Refresh','refresh-audit','outline')+'</div></div>'+
+ (admin?'<section class="panel"><div class="panel-head"><h2>Managed receivers</h2>'+button('Assign device','device-issue','primary')+'</div>'+(rows||'<p class="device-note">Assign a code only if you want to restrict an account to registered receivers.</p>')+'</section><section class="panel"><div class="panel-head"><h2>Open sessions</h2></div>'+(rooms||'<p class="device-note">No open sessions</p>')+'</section>':'')+
+ '<p class="device-note">Activation belongs to this account and browser profile. It does not grant access to rooms. Refresh to check current status.</p>';
+}
 function renderNav(){
- const tabs=[['sessions','◫','Sessions'],...(state.user.role==='admin'?[['licenses','⌑','Licenses'],['audit','≡','Activity']]:[])];
+ const tabs=[['sessions','◫','Sessions'],['devices','▣','Devices'],...(state.user.role==='admin'?[['licenses','⌑','Licenses'],['audit','≡','Activity']]:[])];
  return '<aside class="rail">'+brand()+'<nav class="rail-nav" aria-label="Workspace navigation"><div class="label">Workspace</div>'+tabs.map(([id,icon,n])=>button('<span class="nav-icon" aria-hidden="true">'+icon+'</span>'+n,'nav-'+id,state.tab===id?'selected':'','aria-current="'+(state.tab===id?'page':'false')+'"')).join('')+'</nav><div class="rail-foot"><div class="profile"><div class="avatar">'+initials(state.user.name)+'</div><div><b>'+esc(state.user.name)+'</b><small class="muted">'+(state.user.role==='admin'?'Workspace owner':'Member')+'</small></div></div>'+button('Sign out','logout','secondary')+'</div></aside>';
 }
-function topbar(){return '<header class="topbar"><div><span class="crumb">Workspace / </span><span class="top-title">'+({sessions:'Sessions',licenses:'Licenses',audit:'Activity'}[state.tab])+'</span></div><div class="topbar-right"><span class="label local-label">Private workspace</span>'+pill(state.online?'Server online':'Reconnecting',state.online?'online':'pending')+'</div></header>'}
+function topbar(){return '<header class="topbar"><div><span class="crumb">Workspace / </span><span class="top-title">'+({sessions:'Sessions',devices:'Devices',licenses:'Licenses',audit:'Activity'}[state.tab])+'</span></div><div class="topbar-right"><span class="label local-label">Private workspace</span>'+pill(state.online?'Server online':'Reconnecting',state.online?'online':'pending')+'</div></header>'}
 function renderWorkspace(opts={}){
  if(!state.user)return;
  const cueFocus=document.querySelector('#cue-slot :focus');
  const oldComposer=document.querySelector('#message-body'),focused=oldComposer===document.activeElement,selection=focused?[oldComposer.selectionStart,oldComposer.selectionEnd]:null;
  if(oldComposer&&oldComposer.dataset.room===state.roomId&&state.room?.status==='active')state.draft=oldComposer.value;
  const oldScroll=document.querySelector('.message-area'),wasBottom=!oldScroll||oldScroll.scrollHeight-oldScroll.scrollTop-oldScroll.clientHeight<60,savedScroll=oldScroll?.scrollTop||0;
- app.innerHTML='<div class="shell">'+renderNav()+'<section class="workspace">'+topbar()+'<div id="content">'+(state.tab==='sessions'?renderSessions():state.tab==='licenses'?renderLicenses():renderAudit())+'</div></section></div>';
+ app.innerHTML='<div class="shell">'+renderNav()+'<section class="workspace">'+topbar()+'<div id="content">'+(state.tab==='sessions'?renderSessions():state.tab==='licenses'?renderLicenses():state.tab==='devices'?renderDevices():renderAudit())+'</div></section></div>';
  mountShare(state.online && state.tab==='sessions' ? state.room : null);
  if(cueFocus?.isConnected)cueFocus.focus({preventScroll:true});
  const newComposer=document.querySelector('#message-body');if(newComposer&&focused&&oldComposer.dataset.room===newComposer.dataset.room){newComposer.focus();newComposer.setSelectionRange(...selection)}
@@ -92,6 +107,7 @@ async function refresh(force=false){
  const changed=JSON.stringify(state.rooms)!==JSON.stringify(rooms)||JSON.stringify(state.room)!==JSON.stringify(room)||!state.online;
  state.rooms=rooms;state.room=room;state.roomId=selected;state.online=true;if(changed||force)renderWorkspace();
  }else if(force||!state.online){
+ if(tab==='devices'){const result=await api('/devices');if(epoch!==state.epoch||tab!==state.tab)return;state.devices=result;}
  if(tab==='licenses'){const {licenses}=await api('/licenses');if(epoch!==state.epoch||tab!==state.tab)return;state.licenses=licenses;}
  if(tab==='audit'){const data=await api('/audit');if(epoch!==state.epoch||tab!==state.tab)return;state.audit=data.audit;state.stats=data.stats;}
  state.online=true;renderWorkspace();
@@ -108,6 +124,14 @@ document.addEventListener('click',async e=>{
  btn.disabled=true;
  try{
  if(a==='auth-login'||a==='auth-register'){state.authMode=a==='auth-login'?'login':'register';renderAuth()}
+ else if(a==='device-issue')showForm('Assign receiver','device-issue','<label>Account email<input type="email" name="email" required></label><label>Device name<input name="label" required minlength="2" maxlength="60"></label><label>Valid days<input type="number" name="days" min="1" max="365" value="30" required></label>','This immediately restricts prompt reception for this account to activated profiles, including after expiry. Issue a new code for every replacement.','Assign device');
+ else if(a==='device-activate')showForm('Activate receiver','device-activate','<label>One-time activation code<input name="key" required autocomplete="off"></label>','Use a code assigned to your signed-in email. This replaces the current profile credential.','Activate');
+ else if(['device-revoke','device-rotate','device-end'].includes(a))confirmAction(btn.textContent,a==='device-end'?'This closes the session and clears its messages for both participants.':'This invalidates the device credential and stops its prompt access.','confirm-'+a,id);
+ else if(a.startsWith('confirm-device-')){
+   const r=await api('/devices','POST',{op:a.slice(15),id});
+   if(r.key)showSecret(r.key,'Replacement activation code');else modal.close();
+   await refreshNow();
+ }
  else if(a==='close-dialog')modal.close();
  else if(a==='logout'){mountShare(null);await api('/logout','POST');signOutLocal('Signed out.')}
  else if(a.startsWith('nav-')){state.tab=a.slice(4);renderWorkspace();await refreshNow()}
@@ -132,6 +156,11 @@ document.addEventListener('submit',async e=>{
  const form=e.target.closest('form[data-form]');if(!form)return;e.preventDefault();const type=form.dataset.form,data=Object.fromEntries(new FormData(form)),submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
  try{
  if(['setup','login','register'].includes(type)){const result=await api('/'+type,'POST',data);state.user=result.user;state.initialized=true;state.epoch++;state.tab='sessions';renderWorkspace();await refreshNow()}
+ else if(type==='device-issue'||type==='device-activate'){
+  const r=await api('/devices','POST',{...data,op:type.slice(7)});
+  if(r.key)showSecret(r.key,'One-time activation code');else{modal.close();notify('Receiver activated.')}
+  await refreshNow();
+ }
  else if(type==='create-room'){const r=await api('/rooms','POST',data);state.invites.set(r.room.id,{code:r.invite,expires:r.inviteExpires});modal.close();await pickRoom(r.room.id)}
  else if(type==='join-room'){const r=await api('/join','POST',data);modal.close();await pickRoom(r.room.id)}
  else if(type==='create-license'){const result=await api('/licenses','POST',{...data,capacity:Number(data.capacity),days:Number(data.days)});showSecret(result.key);await refreshNow()}

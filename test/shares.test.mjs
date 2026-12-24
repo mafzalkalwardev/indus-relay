@@ -173,3 +173,57 @@ test('prompts require consent, bind tabs and acknowledge only the latest revisio
   store.maintenance();
   assert.throws(()=>call(host,a,'poll'));
 });
+
+test('controller validates formatting and only an authorized receiver can display it',t=>{
+ const {store,host,guest,id,approve}=fixture(t);approve();
+ const {exchange}=createCues(store);
+ const a=randomUUID(),b=randomUUID();
+ const {request}=exchange(host.user,host.token,id,{op:'request',tab:a});
+ const receive=(op,auth)=>exchange(guest.user,guest.token,id,{op,request,tab:b},auth);
+ const deny=()=>{throw Error('Device revoked')};
+ assert.throws(()=>receive('accept',deny));
+ receive('accept');
+ const style={size:54,color:'#aaff00',opacity:88,x:-1,y:1};
+ const send=patch=>exchange(host.user,host.token,id,{op:'style',request,tab:a,style:{...style,...patch}});
+ for(const patch of [{size:100},{color:'url(x)'},{opacity:0},{x:2},{y:0.2}])assert.throws(()=>send(patch));
+ send({});
+ assert.deepEqual(receive('poll').style,style);
+ assert.throws(()=>receive('poll',deny));
+ assert.equal(receive('poll').role,'idle');
+});
+
+test('receiver management restricts activation and revokes access independently of chat',async t=>{
+ const {store,server,host,guest,other,id,approve}=fixture(t);approve();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
+ let cookie='';
+ const call=async (who,data,status=200,path='devices')=>{
+   const res=await fetch(origin+'/api/'+path,{method:data?'POST':'GET',headers:{origin,cookie:'relay_session='+who.token+'; '+cookie,'content-type':'application/json'},body:JSON.stringify(data)});
+   const result=await res.json();
+   assert.equal(res.status,status,JSON.stringify(result));
+   if(res.headers.get('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];
+   return result;
+ };
+ const issue={op:'issue',email:guest.user.email,label:'Studio',days:1};
+ await call(guest,issue,403);
+ const {key}=await call(host,issue);
+ const device=(await call(host)).rows[0];
+ assert.ok(!(await call(guest)).rows);
+ const path='rooms/'+id+'/cues',tab=randomUUID(),sender=randomUUID();
+ const {request}=await call(host,{op:'request',tab:sender},200,path);
+ await call(guest,{op:'accept',request,tab},403,path);
+ await call(other,{op:'activate',key},403);
+ await call(guest,{op:'activate',key});
+ await call(guest,{op:'activate',key},403);
+ assert.equal((await call(guest)).active.label,'Studio');
+ await call(guest,{op:'accept',request,tab},200,path);
+ const next=await call(host,{op:'rotate',id:device.id});
+ await call(guest,{op:'poll',request,tab},403,path);
+ await call(guest,{op:'activate',key:next.key});
+ await call(host,{op:'revoke',id:device.id});
+ assert.equal((await call(guest)).active,undefined);
+ assert.equal(store.room(guest.user,id).status,'active');
+ await call(guest,{op:'end',id},403);
+ await call(host,{op:'end',id});
+ assert.equal(store.room(guest.user,id).status,'closed');
+});

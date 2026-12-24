@@ -70,6 +70,16 @@ try {
   await b.getByText(/Rendered by receiver/).waitFor();
   await a.locator('.cue-size').selectOption('48');
   assert.equal(await a.locator('.cue-output').evaluate(el=>getComputedStyle(el).fontSize),'48px');
+  await b.locator('.live').check();
+  await b.getByLabel('Prompt draft').fill('Updated while typing');
+  await a.getByText('Updated while typing',{exact:true}).waitFor();
+  await click(b,'Move right');
+  await a.locator('.follow').check();
+  await a.waitForFunction(()=>document.querySelector('.cue-output').style.textAlign==='right');
+  assert.equal(await b.evaluate(()=>document.querySelector('.cues').scrollWidth<=document.querySelector('.cues').clientWidth),true);
+  await a.locator('.follow').uncheck();
+  assert.equal(await a.locator('.cue-output').evaluate(el=>getComputedStyle(el).fontSize),'48px');
+  console.log('PASS live edits, mobile layout and receiver formatting controls');
   await click(b,'Clear display');
   await a.getByText('Waiting for a prompt…').waitFor();
   await click(a,'Stop prompts');
