@@ -42,3 +42,6 @@ Approved two-person rooms support explicit video-only direct sharing in compatib
 
 ## 0.2.0 pilot
 Explicitly accepted file exchange, voice and video calling, and one-computer testing instructions are in docs/TESTING.md. Physical-device and production readiness validation remain open.
+
+## 0.3.0 pilot
+Concurrent independently approved call, screen and file exchange. One combined poll per client. Optional short-lived TURN configuration is documented in docs/TESTING.md. Windows signing and independent production review are outstanding.

@@ -20,7 +20,7 @@ function screenPanel(api,notify) {
 function activityPanel(api,notify,tab,lane,poll) {
   const panel = document.createElement('section');
   panel.className = 'screen-panel';
-    panel.dataset.lane = lane;
+  panel.dataset.lane = lane;
   panel.setAttribute('aria-label', {call:'Calls',screen:'Screen sharing',file:'File transfer'}[lane]);
   const controls = document.createElement('div');
   const video = document.createElement('video');
@@ -29,7 +29,23 @@ function activityPanel(api,notify,tab,lane,poll) {
   video.disablePictureInPicture = true;
   const sound = document.createElement('audio');
   sound.autoplay = true;
-  panel.append(controls, video, sound);
+  const route = document.createElement('small');
+  route.className = 'connection-route';
+  route.hidden = true;
+  panel.append(controls, route, video, sound);
+  async function showRoute(s) {
+    try {
+      const stats = await s.pc.getStats();
+      if (s !== current) return;
+      const transport = [...stats.values()].find(item=>item.type==='transport' && item.selectedCandidatePairId);
+      const pair = transport && stats.get(transport.selectedCandidatePairId);
+      const local = pair && stats.get(pair.localCandidateId);
+      const remote = pair && stats.get(pair.remoteCandidateId);
+      if (!local || !remote) return;
+      route.textContent = [local,remote].some(c=>c.candidateType==='relay') ? 'Relayed connection' : 'Direct connection';
+      route.hidden = false;
+    } catch { /* Connection details are optional on older browsers. */ }
+  }
   let room, peer, current, revision = 0, action = 0, lastSeen = 0;
   const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
   const send = (op, data = {}) => op === 'poll' ? poll(room).then(result=>result[lane]) : api('/rooms/' + room + '/share', 'POST', { op, tab, lane, ...data });
@@ -163,6 +179,8 @@ function activityPanel(api,notify,tab,lane,poll) {
     current = null;
     if (old) {
       clearTimeout(old.timeout);
+      route.hidden = true;
+      route.textContent = '';
       stopTracks(old.stream);
       old.pc?.close();
       if (old.url) URL.revokeObjectURL(old.url);
@@ -282,7 +300,7 @@ function activityPanel(api,notify,tab,lane,poll) {
       s.timeout = setTimeout(() => fail(s), 25000);
       pc.onconnectionstatechange = () => {
         if (s !== current) return;
-        if (pc.connectionState === 'connected') clearTimeout(s.timeout);
+        if (pc.connectionState === 'connected') { clearTimeout(s.timeout); showRoute(s); }
         if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) fail(s);
       };
       if (s.kind === 'file') {

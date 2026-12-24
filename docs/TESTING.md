@@ -14,7 +14,7 @@ Use two separate accounts on the same trusted, non-guest Wi-Fi. Start with Chrom
 4. Send a small non-sensitive text file. First decline, then send again and accept. Verify the file name, size and contents using Save file. Nothing should download before Save. Choose Done after saving. One file per transfer, up to 10 MiB, supported types listed by the picker. Only accept files from a trusted person. Never open unexpected files.
 5. Try a voice call. Accept, allow the microphone on both sides, verify two-way sound and mute. Hang up. Repeat with video and verify camera pause, device indicators and hang-up. A second permission prompt may come from the OS.
 6. Request screen sharing. After acceptance, choose one harmless window. Check readability, send a chat message and stop from B. Repeat and close the session. Verify camera and capture indicators turn off. No keyboard, clipboard or mouse control.
-7. During a video call, start a screen share and transfer a sample file. Confirm the file arrives and stop sharing while the call stays active. End the session to release all devices.
+7. During a video call, start a screen share and transfer a sample file. Confirm the file arrives and stop sharing while the call stays active. Check the call's Direct connection or Relayed connection label where supported. End the session to release all devices.
 8. Repeat on different networks only after the same-network check. If chat works but media fails, try the same Wi-Fi with client isolation disabled by the network operator. No external STUN or TURN service is configured. Direct connections may reveal network addresses. Keep the app open and in the foreground. Network loss or permission denial requires a new request.
 
 ## Release scope

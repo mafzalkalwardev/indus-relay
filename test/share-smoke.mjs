@@ -100,6 +100,10 @@ try {
         throw e;
       });
     }
+    const expected = process.env.RELAY_TURN_ONLY === 'true' ? 'Relayed connection' : 'Direct connection';
+    await b.locator('[data-lane=call] .connection-route').waitFor({state:'visible'});
+    assert.equal(await b.locator('[data-lane=call] .connection-route').innerText(),expected);
+    console.log('PASS selected ICE route: '+expected);
     if(mode === 'Video') {
       await accept();
       await b.waitForFunction(() => document.querySelector('[data-lane=screen] video')?.videoWidth === 320);

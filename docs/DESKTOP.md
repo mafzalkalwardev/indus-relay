@@ -1,4 +1,4 @@
-# Windows 0.2.0 pilot
+# Windows 0.3.0 pilot
 
 Use the [test guide](TESTING.md) with test accounts. The desktop app runs a local server on loopback until it switches to the hosted workspace or quits. The local data directory is separate from hosted storage. A fresh local profile needs the setup token shown in a native dialog. Workspace → Copy local workspace address makes two-profile testing possible.
 

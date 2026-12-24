@@ -20,7 +20,7 @@ INDUS RELAY connects authenticated teammates in a normal, visible browser worksp
 - Normal browser/PWA interface and separate Electron desktop application with a visible workspace.
 - SQLite persistence with no external runtime dependency or paid API.
 
-**0.2.0 pilot** — See the [testing guide](docs/TESTING.md) for approved calls, direct file exchange and screen sharing. Use only test data until independent review.
+**0.3.0 pilot** — See the [testing guide](docs/TESTING.md) for simultaneous calls, file exchange and screen sharing with separate consent. Use only test data until independent review.
 
 No hidden overlay, remote commands, capture avoidance, unattended agent, endpoint-security changes, hardware fingerprint or monitoring. This is a collaborative workspace, not a remote desktop or covert prompting tool.
 
