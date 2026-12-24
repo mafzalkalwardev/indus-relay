@@ -53,7 +53,7 @@ jobs:
             "$hash  $($_.Name)"
           } | Set-Content 'desktop/release/SHA256SUMS.txt'
           Get-Content 'desktop/release/SHA256SUMS.txt'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: INDUS-RELAY-windows-x64-preview
           path: |
