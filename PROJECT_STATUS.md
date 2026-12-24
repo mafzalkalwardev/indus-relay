@@ -1,23 +1,25 @@
 # Project status
 type: web
-repo: https://github.com/mafzalkalwardev/indus-relay (sync in progress)
+repo: https://github.com/mafzalkalwardev/indus-relay (main published)
 live: local only
 
 - [x] 0 intake — done
 - [x] 1 docs — done
-- [ ] 2 github — sync pending; empty target repository verified writable via connector
-- [x] 3 issues — done locally: docs/agents/ISSUES.md; remote issues pending
+- [x] 2 github — done: source tree published and verified via connector
+- [x] 3 issues — done: docs/agents/ISSUES.md and GitHub issues #3–#7
 - [x] 4 backend — done: unit/integration checks
 - [x] 5 frontend — implemented; browser verification pending
 - [x] 6 review — done for local scope; see docs/VERIFICATION.md
 - [x] 7 media — logo, OG and workflow done; screenshots/demo skipped (Chromium unavailable)
 - [x] 8 readme — done
-- [ ] 9 ship — local distribution done; remote release and deployment pending
+- [ ] 9 ship — source published; local distribution done; GitHub release/tag and deployment pending
 - [x] 10 closeout — local checkpoint; graphify skipped (not installed)
 
 ## Notes
-- User explicitly authorized use of the connected GitHub integration instead of CLI. The connected account was verified in a prior turn. Owner created the repository; connector confirmed write access.
-- Repository visibility managed by owner. No deployment, secrets, real customer data, paid services or unsafe OS-level features.
+- User explicitly authorized use of the connected GitHub integration instead of CLI. The connected account was verified in a prior turn. Owner created the repository and authorized publication; all 58 files synced with a matching tree hash.
+- Repository visibility managed by owner; GitHub reported private at the time of publication. No deployment, secrets, real customer data, paid services or unsafe OS-level features.
 - The tool environment provides no move_agent_to_root hook; all commands ran in the dedicated local project directory.
 - Browser script exists but could not start Chromium due to a missing executable. Responsive visual checks, screenshots and demo video must be run on a browser-equipped machine.
 - The zero-dependency, local Node/SQLite version is runnable and tested at the HTTP boundary. Native Windows packaging and external HTTPS deployment are not shipped.
+
+- Initial published commit bcd8bccd088dc5d99f2427d86d8c12a8aa4a4226 passed the GitHub Actions test workflow (run 51490721643).

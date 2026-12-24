@@ -9,3 +9,6 @@ Seven tests verify secure setup, login/logout, passwords and token hashing, capa
 API routes check authentication, membership, role, consent, time limits and input bounds. Mutation routes require same-origin requests. No secrets or test database are committed. Use only a controlled loopback server or independently reviewed HTTPS deployment. Message removal is logical database deletion, not independently verified forensic erasure.
 ## Open work
 Browser visual/keyboard/assistive-technology review, cross-device real network test, native installer if separately scoped, independent threat model and security assessment, private GitHub repository plus CI, hosted deployment with TLS and live operations.
+
+## Remote CI
+The initial published source snapshot passed the GitHub Actions test workflow: https://github.com/mafzalkalwardev/indus-relay/actions/runs/51490721643. Browser visual execution remains pending.

@@ -14,3 +14,5 @@
 - 2026-12-23 — License expiry/revocation and session ending remove text from the live database; forensic deletion is not promised. Private routes intentionally noindex; no external SEO publication.
 
 - 2026-12-23 — Owner created the GitHub repository and authorized publication. Repository visibility is managed by the owner. Connector sync is used because direct GitHub CLI network access is unavailable.
+
+- 2026-12-23 — GitHub publication succeeded via connector with an exact source-tree SHA match. Initial main CI passed. Remote history contains snapshot commits; original local history is retained in the delivered Git bundle. Open follow-ups: #3–#7.
