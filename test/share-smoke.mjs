@@ -21,7 +21,8 @@ try {
     await context.addCookies([{ name:'relay_session', value:session.token, url }]);
     const p = await context.newPage();
     p.setDefaultTimeout(12000);
-    p.on('pageerror', e => errors.push(e.message));
+    p.on('pageerror', e => {console.error(e.message); errors.push(e.message);});
+    p.on('response',r=>{if(r.status()>=400 && r.url().includes('/share')) console.log('signaling status',r.status());});
     await p.addInitScript(() => {
       const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = async options => {
@@ -89,9 +90,14 @@ try {
     for (const page of [a,b]) {
       await page.waitForFunction(want => {
         const v = document.querySelector('video');
-        return v.srcObject?.getAudioTracks().length === 1 &&
-          v.srcObject.getVideoTracks().length === want && v.currentTime > 0 && (!want || v.videoWidth);
-      },mode === 'Voice' ? 0 : 1);
+        const sound = document.querySelector('audio');
+        return sound.srcObject?.getAudioTracks().length === 1 && sound.currentTime > 0 &&
+          (!want || (v.srcObject?.getVideoTracks().length === 1 && v.videoWidth > 0));
+      },mode === 'Voice' ? 0 : 1).catch(async e => {
+        for(const p of [a,b]) console.log(await p.evaluate(()=>[document.querySelector('.screen-panel')?.innerText,
+          document.querySelector('#toast')?.innerText,document.querySelector('audio')?.currentTime,document.querySelector('video')?.videoWidth]));
+        throw e;
+      });
     }
     await click(a,'Mute');
     await click(a,'Unmute');

@@ -9,7 +9,9 @@ function screenPanel(api, notify) {
   video.muted = video.autoplay = video.playsInline = true;
   video.hidden = true;
   video.disablePictureInPicture = true;
-  panel.append(controls, video);
+  const sound = document.createElement('audio');
+  sound.autoplay = true;
+  panel.append(controls, video, sound);
   let room, peer, current, revision = 0, action = 0, lastSeen = 0;
   const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
   const send = (op, data = {}) => api('/rooms/' + room + '/share', 'POST', { op, tab, ...data });
@@ -130,7 +132,7 @@ function screenPanel(api, notify) {
       }]);
     }
     if (s.blocked) buttons.unshift(['Play audio',async () => {
-      try { await video.play(); s.blocked = false; controls.dataset.label = ''; render(s); }
+      try { await sound.play(); s.blocked = false; controls.dataset.label = ''; render(s); }
       catch { notify('Allow media playback and retry.'); }
     }]);
     panel.classList.add('on-air');
@@ -149,6 +151,7 @@ function screenPanel(api, notify) {
       preview.srcObject = null;
       preview.hidden = true;
       video.muted = true;
+      sound.srcObject = null;
       video.srcObject = null;
       video.hidden = true;
       if (signal && old.share && (old.role === 'sender' || old.accepted)) {
@@ -267,15 +270,14 @@ function screenPanel(api, notify) {
         else pc.ondatachannel = e => transfer(s,e.channel,false);
         if (!sender) await pc.setRemoteDescription({type:'offer',sdp:offer});
       } else if (call) {
-        const remote = new MediaStream();
-        video.muted = false;
+        video.muted = true;
         video.hidden = s.kind !== 'video';
-        video.srcObject = remote;
         pc.ontrack = e => {
           if (current !== s) return;
-          remote.addTrack(e.track);
+          const output = e.track.kind === 'audio' ? sound : video;
+          output.srcObject = new MediaStream([e.track]);
           e.track.onended = () => { if (s === current) stop(); };
-          video.play().catch(() => { if (s === current) { s.blocked = true; render(s); } });
+          output.play().catch(() => { if (s === current) { s.blocked = true; render(s); } });
         };
         for (const track of s.stream.getTracks()) pc.addTrack(track,s.stream);
         if (!sender) await pc.setRemoteDescription({type:'offer',sdp:offer});
