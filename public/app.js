@@ -1,7 +1,8 @@
 'use strict';
 const app=document.querySelector('#app'),modal=document.querySelector('#modal'),modalInner=document.querySelector('#modal-inner'),toastEl=document.querySelector('#toast');
 const state={user:null,initialized:null,authMode:'login',tab:'sessions',rooms:[],room:null,roomId:null,invites:new Map(),licenses:[],audit:[],stats:null,draft:'',textSize:'normal',online:true,epoch:0};
-const mountShare=screenPanel(api,notify);
+const mediaPanel=screenPanel(api,notify), prompts=presenterPanel(api,notify);
+function mountShare(room){mediaPanel(room);prompts(room)}
 let toastTimer,polling=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
@@ -33,11 +34,13 @@ function renderNav(){
 function topbar(){return '<header class="topbar"><div><span class="crumb">Workspace / </span><span class="top-title">'+({sessions:'Sessions',licenses:'Licenses',audit:'Activity'}[state.tab])+'</span></div><div class="topbar-right"><span class="label local-label">Private workspace</span>'+pill(state.online?'Server online':'Reconnecting',state.online?'online':'pending')+'</div></header>'}
 function renderWorkspace(opts={}){
  if(!state.user)return;
+ const cueFocus=document.querySelector('#cue-slot :focus');
  const oldComposer=document.querySelector('#message-body'),focused=oldComposer===document.activeElement,selection=focused?[oldComposer.selectionStart,oldComposer.selectionEnd]:null;
  if(oldComposer&&oldComposer.dataset.room===state.roomId&&state.room?.status==='active')state.draft=oldComposer.value;
  const oldScroll=document.querySelector('.message-area'),wasBottom=!oldScroll||oldScroll.scrollHeight-oldScroll.scrollTop-oldScroll.clientHeight<60,savedScroll=oldScroll?.scrollTop||0;
  app.innerHTML='<div class="shell">'+renderNav()+'<section class="workspace">'+topbar()+'<div id="content">'+(state.tab==='sessions'?renderSessions():state.tab==='licenses'?renderLicenses():renderAudit())+'</div></section></div>';
  mountShare(state.online && state.tab==='sessions' ? state.room : null);
+ if(cueFocus?.isConnected)cueFocus.focus({preventScroll:true});
  const newComposer=document.querySelector('#message-body');if(newComposer&&focused&&oldComposer.dataset.room===newComposer.dataset.room){newComposer.focus();newComposer.setSelectionRange(...selection)}
  const area=document.querySelector('.message-area');if(area)area.scrollTop=(wasBottom||opts.bottom)?area.scrollHeight:savedScroll;
 }
@@ -56,7 +59,7 @@ function renderRoom(r){
  return '<section class="panel">'+header+banner+'<div class="empty"><div class="empty-mark" aria-hidden="true">'+(closed?'✓':'···')+'</div><h2>'+esc(status(r))+'</h2><p>'+esc(message)+'</p>'+(!closed?button(r.access==='host'?'End session':'Cancel request','end-room','danger'):'')+'</div></section>';
  }
  const msg=r.messages.map(m=>'<article class="message '+(m.senderId===state.user.id?'mine':'')+'"><span class="avatar">'+initials(m.sender)+'</span><div class="message-inner"><div class="meta"><b>'+esc(m.senderId===state.user.id?'You':m.sender)+'</b><span>'+esc(time(m.created))+'</span></div><div class="bubble">'+esc(m.body)+'</div></div></article>').join('');
- return '<section class="panel">'+header+banner+'<div id="share-slot"></div><div class="message-area '+state.textSize+'" role="log" aria-label="Shared messages"><div class="message-thread">'+(msg||'<div class="message-empty">Your approved session is ready. Send a message to begin.</div>')+'</div></div><form class="composer" data-form="message"><label for="message-body" class="sr-only">Message</label><textarea id="message-body" data-room="'+esc(r.id)+'" name="body" maxlength="2000" placeholder="Write a message to your teammate…" required>'+esc(state.draft)+'</textarea><div class="err" role="alert"></div><div class="between"><small>Visible to both participants</small><button type="submit" class="primary">Send message →</button></div></form></section>';
+ return '<section class="panel">'+header+banner+'<div id="cue-slot"></div><div id="share-slot"></div><div class="message-area '+state.textSize+'" role="log" aria-label="Shared messages"><div class="message-thread">'+(msg||'<div class="message-empty">Your approved session is ready. Send a message to begin.</div>')+'</div></div><form class="composer" data-form="message"><label for="message-body" class="sr-only">Message</label><textarea id="message-body" data-room="'+esc(r.id)+'" name="body" maxlength="2000" placeholder="Write a message to your teammate…" required>'+esc(state.draft)+'</textarea><div class="err" role="alert"></div><div class="between"><small>Visible to both participants</small><button type="submit" class="primary">Send message →</button></div></form></section>';
 }
 function renderDetails(r){
  const host=r.access==='host',waiting=r.status==='waiting',active=r.status==='active'&&(host||r.access==='approved');

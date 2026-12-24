@@ -62,6 +62,19 @@ try {
     await click(a,'Choose screen');
   };
   await ready(a);
+  await click(b,'Request to send prompts');
+  await click(a,'Allow prompts');
+  await b.getByLabel('Prompt draft').fill('Welcome <first> & second');
+  await click(b,'Send prompt');
+  await a.getByText('Welcome <first> & second',{exact:true}).waitFor();
+  await b.getByText(/Rendered by receiver/).waitFor();
+  await a.locator('.cue-size').selectOption('48');
+  assert.equal(await a.locator('.cue-output').evaluate(el=>getComputedStyle(el).fontSize),'48px');
+  await click(b,'Clear display');
+  await a.getByText('Waiting for a prompt…').waitFor();
+  await click(a,'Stop prompts');
+  await b.getByRole('button',{name:'Request to send prompts'}).waitFor();
+  console.log('PASS mobile prompts, receipt, clear and receiver stop');
   const payload = Buffer.alloc(512 * 1024 + 97, 67);
   async function sendFile() {
     const picker = a.waitForEvent('filechooser');
