@@ -108,3 +108,6 @@ Muhammad Afzal Kalwar builds workflow automation, web applications and data tool
 | GitHub | [@mafzalkalwardev](https://github.com/mafzalkalwardev) |
 | Company | INDUS Web Agency |
 | Tagline | Rust & Python Automation Engineer · Founder, INDUS Web Agency |
+
+## Managed hosting
+See [central deployment instructions](deploy/README.md) for the single-instance HTTPS service.

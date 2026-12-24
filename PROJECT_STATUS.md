@@ -28,3 +28,7 @@ live: local only
 - Electron visible local workspace and trusted HTTPS connect mode implemented; root app remains independently runnable.
 - Eleven local tests and regular GitHub CI passed. Windows x64 portable package was cross-built and its PE/ASAR/ZIP verified. Windows runtime smoke timed out, so NSIS installer and real Windows launch remain unverified.
 - No screen sharing, remote input, file transfer, autostart, hidden window, service or unattended access.
+
+## Central deployment
+Windows run 51494599192 supersedes the earlier timeout. Electron two-user testing, installer build and packaged first launch passed. Full installation and physical-device testing remain open.
+The managed HTTPS entrypoint and SQLite volume configuration are prepared. Local TLS testing passed with two clients and two backend restarts. Live hosting account and real external device validation remain pending. See deploy/README.md.

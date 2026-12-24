@@ -20,3 +20,5 @@
 - 2026-12-23 — User requested an Electron desktop application. Add a separate, pinned desktop package with a visible local window, explicitly selected trusted HTTPS connection, and Windows NSIS preview. Preserve existing root zero-dependency web runtime and security boundaries.
 
 - 2026-12-23 — Electron source published with pinned lockfile; root CI passed 11 tests. Cross-built unsigned Windows portable bundle with verified PE/ASAR/ZIP; Windows CI timeout left launch and NSIS packaging open (issue #6).
+
+- Managed deployment uses a separate entrypoint, one SQLite volume and explicit HTTPS edge. No infrastructure provisioned.
