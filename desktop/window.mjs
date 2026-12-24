@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import {BrowserWindow,desktopCapturer,dialog} from 'electron';
 import {allowedNavigation,workspaceWebPreferences} from './policy.mjs';
 export function denyPermissions(webContents){
@@ -60,7 +61,7 @@ function workspaceMedia(win,getOrigin) {
  });
 }
 export function createWorkspaceWindow({getOrigin,show=false,icon,partition='persist:relay-desktop'}={}){
- const win=new BrowserWindow({title:'INDUS RELAY',width:1280,height:850,minWidth:360,minHeight:520,show,autoHideMenuBar:false,backgroundColor:'#f5f5f0',icon,webPreferences:{...workspaceWebPreferences,partition}});
+ const win=new BrowserWindow({title:'INDUS RELAY',width:1280,height:850,minWidth:360,minHeight:520,show,autoHideMenuBar:false,backgroundColor:'#f5f5f0',icon,webPreferences:{...workspaceWebPreferences,preload:fileURLToPath(new URL("./receiver.cjs",import.meta.url)),partition}});
  guardWindow(win,url=>allowedNavigation(url,getOrigin?.()));
  workspaceMedia(win,getOrigin);
  return win;

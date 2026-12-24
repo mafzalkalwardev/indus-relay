@@ -1,6 +1,6 @@
 {
   "name": "indus-relay-desktop",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "INDUS RELAY normal desktop collaboration workspace",
   "author": "Muhammad Afzal Kalwar",
@@ -21,7 +21,7 @@
     "productName": "INDUS RELAY",
     "asar": true,
     "directories": {"output": "release"},
-    "files": ["main.mjs", "policy.mjs", "runtime.mjs", "window.mjs", "connect.cjs", "connect.html", "connect.css", "connect.js", "runtime/**/*", "package.json"],
+    "files": ["main.mjs", "policy.mjs", "runtime.mjs", "window.mjs", "presenter.mjs", "presenter.html", "presenter.cjs", "receiver.cjs", "connect.cjs", "connect.html", "connect.css", "connect.js", "runtime/**/*", "package.json"],
     "win": {"target": "nsis", "icon": "runtime/public/icon-512.png", "artifactName": "INDUS-RELAY-Setup-${version}-${arch}.${ext}"},
     "nsis": {"oneClick": false, "perMachine": false, "allowElevation": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "runAfterFinish": false}
   }

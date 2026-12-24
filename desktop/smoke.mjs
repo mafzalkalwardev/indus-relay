@@ -1,3 +1,4 @@
+import {attachPresenter} from './presenter.mjs';
 // Real Electron runtime test only. Isolated temporary data; no user workspace, external network or packaged user app.
 import {app} from 'electron';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -17,7 +18,9 @@ try{
  await app.whenReady();
  runtime=await startLocalWorkspace({runtimeRoot:join(root,'runtime'),database:join(tmp,'test.sqlite')});
  window=createWorkspaceWindow({getOrigin:()=>runtime.origin,partition:'relay-smoke'});
+ const presenter=attachPresenter(window,()=>runtime.origin);
  await window.loadURL(runtime.origin);
+ assert.equal(await presenter.show(),false);
  const check=js=>window.webContents.executeJavaScript(js);
  const wait=async js=>{for(let i=0;i<150;i++){if(await check(js))return;await new Promise(r=>setTimeout(r,100))}throw Error('Browser condition timed out: '+js)};
  await wait('!!document.querySelector("form[data-form=setup]")');
@@ -66,6 +69,37 @@ try{
  await guest.wait('document.querySelector(".message-thread")?.innerText.includes("accessibility notes")');
  for(const width of [320,768,1024,1440]){await owner.size(width,900);await sleep(200);assert.equal(await owner.evalJS('document.documentElement.scrollWidth<=innerWidth'),true,'horizontal overflow at '+width)}
  
+ const until=async fn=>{for(let i=0;i<120;i++){if(await fn())return;await sleep(100)}throw Error('Presenter timeout '+fn)};
+ const cue=async (page,op)=>{
+   const selector='#cue-slot [data-op='+op+']';
+   await page.wait('document.querySelector("'+selector+'")?.closest("[hidden]")===null');
+   await page.click(selector);
+ };
+ await cue(guest,'request');
+ await cue(owner,'accept');
+ await until(()=>presenter.available);
+ assert.ok(!presenter.window);
+ assert.equal(await presenter.show(),true);
+ const view=presenter.window;
+ const inspect=code=>view.webContents.executeJavaScript(code);
+ await guest.evalJS('document.querySelector("#cue-slot textarea").value="Hello <strong>team</strong>"');
+ await cue(guest,'send');
+ await until(()=>inspect('document.querySelector("main").textContent==="Hello <strong>team</strong>"'));
+ assert.equal(await inspect('document.querySelector("main").childElementCount'),0);
+ await inspect('document.querySelector("#pin").click()');
+ await until(()=>view.isAlwaysOnTop());
+ await inspect('document.querySelector("#opacity").value=80;document.querySelector("#opacity").dispatchEvent(new Event("input"))');
+ if(process.platform==='win32')await until(()=>Math.abs(view.getOpacity()-0.8)<0.02);
+ await inspect('document.querySelector("#size").value=54;document.querySelector("#size").dispatchEvent(new Event("input"))');
+ assert.equal(await inspect('getComputedStyle(document.querySelector("main")).fontSize'),'54px');
+ await inspect('document.querySelector("#hide").click()').catch(()=>{});
+ await until(()=>view.isDestroyed());
+ assert.equal(await presenter.show(),true);
+ await until(()=>presenter.window.webContents.executeJavaScript('document.querySelector("main").textContent.includes("Hello")'));
+ await presenter.window.webContents.executeJavaScript('document.querySelector("#stop").click()').catch(()=>{});
+ await until(()=>!presenter.window);
+ await guest.wait('document.querySelector("#cue-slot [data-op=request]").hidden===false');
+ console.log('PASS native presenter consent, mobile delivery, pin, opacity, size, hide, reopen and disconnect');
  await owner.click('[data-action=end-room]');await owner.click('[data-action=confirm-end]');
  await guest.wait('document.body.innerText.includes("Its message content has been removed.")');
  assert.equal(await guest.evalJS('!!document.querySelector(".message-thread")'),false);

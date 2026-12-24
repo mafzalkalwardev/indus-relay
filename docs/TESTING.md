@@ -1,3 +1,9 @@
+## Windows desktop 0.4.1 with server 0.4.0
+
+Choose Workspace → Connect to HTTPS workspace on the PC. Open that same address on the phone with a separate account. Follow the approval steps below. On the receiving PC choose Presenter → Show presenter window. Drag its Windows title bar to move it. Choose Always on top to pin or unpin. Adjust size and opacity (70–100%) locally.
+
+Hide closes the extra view and leaves the approved RELAY panel receiving. Reopen from Presenter to see the latest prompt with default settings. Disconnect prompts ends prompt delivery on both sides while preserving chat. Switching rooms or ending the session closes the view. The ordinary window can appear in recordings and screen shares. The sender cannot open or pin it.
+
 ## Presenter prompts in 0.4.0
 
 1. Open the same server on two devices with different accounts. The host creates a room, the member requests to join with the invite and the host approves. Keep both devices in the active room.

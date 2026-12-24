@@ -3,6 +3,8 @@ type: web
 repo: https://github.com/mafzalkalwardev/indus-relay (main published)
 live: managed HTTPS pilot
 
+Desktop 0.4.1 adds a user-opened, framed presenter window with local pin, opacity, size and disconnect controls. Uses the existing 0.4.0 server. See docs/TESTING.md.
+
 0.4.0 adds consent-based presenter prompts within the active session. See docs/TESTING.md. Enrollment remains account-based. No hardware fingerprint, background agent or OS overlay.
 
 - [x] 0 intake — done
