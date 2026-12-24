@@ -1,4 +1,12 @@
-# INDUS RELAY 0.3.0 pilot
+# INDUS RELAY 0.3.1 pilot
+
+## Which screen do you want to see?
+
+Open the same approved room in the foreground on both devices. Use one tab per person.
+
+- To see the other PC, click **Request screen**. The presenter clicks **Allow request**, then **Choose screen**, and selects a window in the system picker. Either person can stop. Approval alone does not start capture.
+- To present your own PC, click **Share screen**. After the other person clicks **Accept screen**, click **Choose screen** on your own PC.
+- If the status still says waiting for the room to open, the other browser has not acknowledged the request. Check the selected room and refresh both clients. A received request is a browser acknowledgement, not proof someone read it. A request expires in one minute. If you see the local preview but no remote video, try the same Wi-Fi. In production direct connectivity depends on the network unless a TURN server is configured.
 
 ## One Windows PC without hosted credentials
 

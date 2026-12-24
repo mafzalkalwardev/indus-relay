@@ -34,6 +34,7 @@ export function createShares(store, now = Date.now) {
     }
     const name = data.lane ?? 'screen';
     requireState(active.has(name),400);
+    if (data.op === 'ask') requireState(name === 'screen' && (data.kind ?? 'screen') === 'screen',400);
     if (data.op === 'request' && data.lane !== undefined) {
       requireState(channel(data.kind ?? 'screen') === name,400);
     }
@@ -59,7 +60,7 @@ function createLane(store,now) {
     const key = digest(token + ':' + tab);
     let s = sessions.get(id);
     const time = now();
-    if (op === 'request') {
+    if (op === 'request' || op === 'ask') {
       requireState(!s);
       requireState(['screen','voice','video','file'].includes(kind),400);
       if (kind === 'file') {
@@ -68,13 +69,13 @@ function createLane(store,now) {
           !file.name.startsWith('.') && Number.isSafeInteger(file.size) && file.size > 0 &&
           file.size <= 10485760 && typeof file.hash === 'string' && /^[a-f0-9]{64}$/.test(file.hash),400);
       }
-      s = { kind, file:kind === 'file' ? {name:file.name,size:file.size,hash:file.hash} : undefined, id: randomUUID(), sender: user.id, senderKey: key,
+      s = { asking: op === 'ask', kind, file:kind === 'file' ? {name:file.name,size:file.size,hash:file.hash} : undefined, id: randomUUID(), sender: user.id, senderKey: key,
         senderUntil: time + 12000, viewerUntil: Infinity, deadline: time + 60000 };
       sessions.set(id, s);
     }
     if (!s && op === 'poll') return { role: 'idle' };
-    requireState(s && (op === 'poll' || op === 'request' || share === s.id));
-    const sender = user.id === s.sender;
+    requireState(s && (op === 'poll' || op === 'request' || op === 'ask' || share === s.id));
+    let sender = user.id === s.sender;
     const bound = sender ? s.senderKey : s.viewerKey;
     if (bound && bound !== key) {
       requireState(op === 'poll');
@@ -88,7 +89,25 @@ function createLane(store,now) {
       sessions.delete(id);
       return { role: 'idle' };
     }
-    if (op === 'accept') {
+    if (!sender) s.seen = true;
+    // During a reverse request only the requester is bound. The other
+    // participant must explicitly take the presenter role in one tab.
+    if (s.asking) {
+      if (op === 'allow') {
+        requireState(!sender);
+        s.viewerKey = s.senderKey;
+        s.viewerUntil = s.senderUntil;
+        s.sender = user.id;
+        s.senderKey = key;
+        s.asking = false;
+        s.deadline = time + 90000;
+        sender = true;
+      } else {
+        requireState(op === 'poll' || op === 'ask');
+        if (sender) s.senderUntil = time + 12000;
+        return { role:sender ? 'asking' : 'asked', kind:'screen', share:s.id, seen:!!s.seen };
+      }
+    } else if (op === 'accept') {
       requireState(!sender && !s.viewerKey);
       s.viewerKey = key;
       s.deadline = time + 90000;
@@ -103,7 +122,7 @@ function createLane(store,now) {
     if (sender) s.senderUntil = time + 12000;
     else if (s.viewerKey) s.viewerUntil = time + 12000;
     return { role: sender ? 'sender' : 'viewer', share: s.id, kind: s.kind, file: s.file,
-      accepted: Boolean(s.viewerKey), sdp: sender ? s.answer : s.offer };
+      seen: !!s.seen, accepted: Boolean(s.viewerKey), sdp: sender ? s.answer : s.offer };
   }
   return { exchange, sweep };
 }
