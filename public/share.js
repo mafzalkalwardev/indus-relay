@@ -3,7 +3,7 @@ function screenPanel(api, notify) {
   const tab = crypto.randomUUID();
   const panel = document.createElement('section');
   panel.className = 'screen-panel';
-  panel.setAttribute('aria-label', 'Screen sharing');
+  panel.setAttribute('aria-label', 'Session activities');
   const controls = document.createElement('div');
   const video = document.createElement('video');
   video.muted = video.autoplay = video.playsInline = true;
@@ -13,6 +13,130 @@ function screenPanel(api, notify) {
   let room, peer, current, revision = 0, action = 0, lastSeen = 0;
   const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
   const send = (op, data = {}) => api('/rooms/' + room + '/share', 'POST', { op, tab, ...data });
+  const preview = document.createElement('video');
+  preview.playsInline = preview.autoplay = preview.muted = preview.hidden = true;
+  preview.className = 'local-camera';
+  panel.append(preview);
+  const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+    n => n.toString(16).padStart(2,'0')).join('');
+  let outbound;
+  function chooseFile() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.txt,.csv,.png,.jpg,.jpeg,.pdf,.webp,.docx,.xlsx,.pptx';
+    const before = current;
+    input.onchange = async () => {
+      const f = input.files[0];
+      if (!f || current !== before) return;
+      if (!f.size || f.size > 10485760 || f.name.length > 120 || f.name.startsWith('.') ||
+          !/^[a-z0-9 _().-]+\.(txt|csv|pdf|png|jpe?g|webp|docx|xlsx|pptx)$/i.test(f.name)) {
+        return notify('Use a supported file up to 10 MiB with a simple English filename.');
+      }
+      try {
+        const bytes = await f.arrayBuffer();
+        const file = { name:f.name, size:f.size, hash:await hash(bytes) };
+        if (current !== before || action) return notify('Please select your file again.');
+        outbound = { file, bytes };
+        await update('request', undefined, {kind:'file',file});
+      } catch { notify('Could not read the selected file.'); }
+    };
+    input.click();
+  }
+  function transfer(s, channel, sender) {
+    if (current !== s || s.channel || channel.label !== 'file') return channel.close();
+    s.channel = channel;
+    channel.binaryType = 'arraybuffer';
+    const chunks = [];
+    let total = 0;
+    channel.onerror = () => fail(s);
+    channel.onclose = () => { if (current === s && !s.done) fail(s); };
+    if (sender) {
+      channel.bufferedAmountLowThreshold = 65536;
+      channel.onopen = channel.onbufferedamountlow = () => {
+        if (current !== s || channel.readyState !== 'open') return;
+        try {
+          while (total < s.file.size && channel.bufferedAmount < 262144) {
+            const end = Math.min(total + 16384, s.file.size);
+            channel.send(s.bytes.slice(total,end));
+            total = end;
+          }
+          s.progress = total;
+          render(s);
+        } catch { fail(s); }
+      };
+      channel.onmessage = e => {
+        if (current !== s || e.data !== 'verified' || total !== s.file.size) return;
+        s.done = true;
+        render(s);
+      };
+    } else {
+      channel.onmessage = async e => {
+        if (current !== s) return;
+        if (!(e.data instanceof ArrayBuffer) || !e.data.byteLength || e.data.byteLength > 16384 ||
+            total + e.data.byteLength > s.file.size || chunks.length >= 640) return fail(s);
+        chunks.push(e.data);
+        total += e.data.byteLength;
+        s.progress = total;
+        render(s);
+        if (total !== s.file.size) return;
+        try {
+          const blob = new Blob(chunks,{type:'application/octet-stream'});
+          if (await hash(await blob.arrayBuffer()) !== s.file.hash) return fail(s);
+          if (current !== s) return;
+          s.url = URL.createObjectURL(blob);
+          s.done = true;
+          channel.send('verified');
+          render(s);
+        } catch { fail(s); }
+      };
+    }
+  }
+  function activity(s, sender, data) {
+    const file = s.kind === 'file';
+    const label = file ? s.file.name + ' (' + s.file.size + ' bytes)' :
+      s.kind === 'voice' ? 'Voice call' : 'Video call';
+    const cancel = [file ? 'Cancel transfer' : 'Hang up', () => stop(), true];
+    if (!s.accepted) {
+      if (sender) return paint('Waiting for ' + peer + ' · ' + label, [cancel]);
+      return paint(peer + ' · ' + label + '. Direct connections can reveal network addresses.',
+        [[file ? 'Accept file' : 'Accept call', () => update('accept')], ['Decline', () => update('stop'), true]]);
+    }
+    if (file) {
+      if (!s.starting && (sender || data.sdp)) connect(s, data.sdp);
+      if (s.done) {
+        const save = () => {
+          const a = document.createElement('a');
+          a.href = s.url;
+          a.download = s.file.name;
+          a.click();
+        };
+        return paint((sender ? 'Delivered · Keep open until saved · ' : 'Verified · ') + label,
+          [...(sender ? [] : [['Save file',save]]), ['Done', () => stop()]]);
+      }
+      return paint(label + ' · ' + Math.floor(100*(s.progress || 0)/s.file.size) + '%', [cancel]);
+    }
+    if (!s.starting) {
+      if (!sender && !data.sdp) return paint('Waiting for ' + peer + ' to start the call', [cancel]);
+      return paint(label + ' with ' + peer, [[s.kind === 'video' ? 'Enable camera and mic' : 'Enable microphone',
+        () => connect(s,data.sdp)], cancel]);
+    }
+    const buttons = [cancel];
+    for (const track of s.stream?.getTracks() || []) {
+      const names = track.kind === 'video' ? ['Pause camera','Resume camera'] : ['Mute','Unmute'];
+      buttons.unshift([names[track.enabled ? 0 : 1], () => {
+        track.enabled = !track.enabled;
+        controls.dataset.label = '';
+        render(s);
+      }]);
+    }
+    if (s.blocked) buttons.unshift(['Play audio',async () => {
+      try { await video.play(); s.blocked = false; controls.dataset.label = ''; render(s); }
+      catch { notify('Allow media playback and retry.'); }
+    }]);
+    panel.classList.add('on-air');
+    paint(label + ' · ' + (s.pc?.connectionState === 'connected' ? 'Connected to ' : 'Connecting to ') +
+      peer + (s.stream ? ' · Devices enabled' : ' · Waiting for permission') + (s.blocked ? ' · Audio paused' : ''),buttons);
+  }
   function reset(signal = true) {
     revision++;
     const old = current;
@@ -21,6 +145,10 @@ function screenPanel(api, notify) {
       clearTimeout(old.timeout);
       stopTracks(old.stream);
       old.pc?.close();
+      if (old.url) URL.revokeObjectURL(old.url);
+      preview.srcObject = null;
+      preview.hidden = true;
+      video.muted = true;
       video.srcObject = null;
       video.hidden = true;
       if (signal && old.share && (old.role === 'sender' || old.accepted)) {
@@ -55,16 +183,31 @@ function screenPanel(api, notify) {
     if (current?.share !== data.share || current?.role !== data.role) {
       reset(false);
       current = { ...data };
+      if (data.role === 'sender' && data.kind === 'file') {
+        if (!outbound || outbound.file.hash !== data.file.hash) return stop('Select the file again.');
+        current.bytes = outbound.bytes;
+      }
+      outbound = null;
     }
     const s = current;
     s.accepted = data.accepted;
     if (s.role === 'busy') return paint('Sharing in another tab', []);
     if (s.role === 'idle') {
       if (!window.RTCPeerConnection) return paint('Screen sharing unavailable in this browser', []);
-      return paint('Screen sharing · Video only', navigator.mediaDevices?.getDisplayMedia ?
-        [['Share screen', () => update('request')]] : []);
+      const actions = [['Send file', chooseFile]];
+      if (navigator.mediaDevices?.getUserMedia) {
+        actions.push(['Voice call', () => update('request',undefined,{kind:'voice'})],
+          ['Video call', () => update('request',undefined,{kind:'video'})]);
+      }
+      if (navigator.mediaDevices?.getDisplayMedia) actions.push(['Share screen', () => update('request')]);
+      return paint('Direct connection · Your peer may see your network address',actions);
     }
     const sender = s.role === 'sender';
+    if (sender && data.sdp && s.pc && !s.answered) {
+      s.answered = true;
+      s.pc.setRemoteDescription({ type: 'answer', sdp: data.sdp }).catch(() => fail(s));
+    }
+    if (s.kind !== 'screen') return activity(s,sender,data);
     if (!s.accepted && !sender) {
       return paint(peer + ' wants to share their screen. A direct connection can reveal network addresses.',
         [['Accept screen', () => update('accept')], ['Decline', () => update('stop'), true]]);
@@ -76,10 +219,6 @@ function screenPanel(api, notify) {
         [['Choose screen', () => connect(s)], cancel]);
     }
     if (!sender && data.sdp && !s.starting) connect(s, data.sdp);
-    if (sender && data.sdp && s.pc && !s.answered) {
-      s.answered = true;
-      s.pc.setRemoteDescription({ type: 'answer', sdp: data.sdp }).catch(() => fail(s));
-    }
     const live = s.pc?.connectionState === 'connected';
     const label = sender ? (live ? 'Sharing your screen with ' : 'Preparing to share with ') + peer :
       (live ? 'Viewing the screen of ' + peer : 'Waiting for video from ' + peer);
@@ -87,14 +226,26 @@ function screenPanel(api, notify) {
     paint(label, [cancel]);
   }
   function fail(s) {
-    if (current === s) stop('Screen connection failed. Check your network and try again.');
+    if (current === s) stop('Direct connection failed. Check your network and try again.');
   }
   async function connect(s, offer) {
     if (current !== s || s.starting) return;
     s.starting = true;
     const sender = s.role === 'sender';
     try {
-      if (sender) {
+      const call = s.kind === 'voice' || s.kind === 'video';
+      if (call) {
+        render(s);
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:s.kind === 'video'});
+        if (current !== s) return stopTracks(stream);
+        s.stream = stream;
+        for (const t of stream.getTracks()) t.onended = () => { if (current === s) stop(); };
+        if (s.kind === 'video') {
+          preview.srcObject = stream;
+          preview.hidden = false;
+        }
+        render(s);
+      } else if (sender && s.kind === 'screen') {
         paint('Choose a source in the browser', [['Stop sharing', () => stop(), true]]);
         const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         if (current !== s) return stopTracks(stream);
@@ -111,7 +262,24 @@ function screenPanel(api, notify) {
         if (pc.connectionState === 'connected') clearTimeout(s.timeout);
         if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) fail(s);
       };
-      if (sender) {
+      if (s.kind === 'file') {
+        if (sender) transfer(s,pc.createDataChannel('file'),true);
+        else pc.ondatachannel = e => transfer(s,e.channel,false);
+        if (!sender) await pc.setRemoteDescription({type:'offer',sdp:offer});
+      } else if (call) {
+        const remote = new MediaStream();
+        video.muted = false;
+        video.hidden = s.kind !== 'video';
+        video.srcObject = remote;
+        pc.ontrack = e => {
+          if (current !== s) return;
+          remote.addTrack(e.track);
+          e.track.onended = () => { if (s === current) stop(); };
+          video.play().catch(() => { if (s === current) { s.blocked = true; render(s); } });
+        };
+        for (const track of s.stream.getTracks()) pc.addTrack(track,s.stream);
+        if (!sender) await pc.setRemoteDescription({type:'offer',sdp:offer});
+      } else if (sender) {
         pc.addTransceiver(s.stream.getVideoTracks()[0], { direction: 'sendonly' });
       } else {
         pc.ontrack = e => {
@@ -134,22 +302,22 @@ function screenPanel(api, notify) {
       if (current === s) await update(sender ? 'offer' : 'answer', pc.localDescription.sdp);
     } catch (error) {
       if (s !== current) return;
-      if (error.name === 'NotAllowedError' || error.name === 'AbortError') stop('Screen selection cancelled.');
+      if (error.name === 'NotAllowedError' || error.name === 'AbortError') stop(s.kind === 'screen' ? 'Screen selection cancelled.' : 'Device permission declined.');
       else fail(s);
     }
   }
-  async function update(op = 'poll', sdp) {
+  async function update(op = 'poll', sdp, extra = {}) {
     if (!room || (op === 'poll' && action)) return;
     const version = ++revision;
     const id = room;
     action = version;
     try {
-      const next = await send(op, { share: current?.share, sdp });
+      const next = await send(op, { share: current?.share, sdp, ...extra });
       if (version !== revision || id !== room) return;
       lastSeen = Date.now();
       render(next);
     } catch (error) {
-      if (version === revision) stop(error.message);
+      if (version === revision) { outbound = null; stop(error.message); }
     } finally {
       if (action === version) action = 0;
     }
@@ -172,7 +340,7 @@ function screenPanel(api, notify) {
   setInterval(() => {
     if (!room) return;
     if (current?.share && Date.now() - lastSeen >= 10000) {
-      stop('Screen sharing stopped. Connection lost.');
+      stop('Activity stopped. Connection lost.');
       action = 0;
       lastSeen = Date.now();
     }
