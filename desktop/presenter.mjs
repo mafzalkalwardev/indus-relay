@@ -6,7 +6,7 @@ import {guardWindow} from './window.mjs';
 export function attachPresenter(owner,getOrigin){
   const url=new URL('./presenter.html',import.meta.url).href;
   const wc=owner.webContents;
-  let win, content;
+  let win, content, ready=false;
   function close(){
     const old=win;
     win=null;
@@ -14,7 +14,7 @@ export function attachPresenter(owner,getOrigin){
   }
   function reset(){content=null;close()}
   function render(){
-    if(win && content && !win.webContents.isLoading())
+    if(win && content && ready)
       win.webContents.send('presenter:content',...content);
   }
   function update(event,source,text){
@@ -26,6 +26,7 @@ export function attachPresenter(owner,getOrigin){
   }
   function action(event,op,value){
     if(!isTrustedConnectSender(event,win,url))return;
+    if(op==='ready'){ready=true;render();return}
     if(op==='pin'){
       win.setAlwaysOnTop(!win.isAlwaysOnTop());
       win.webContents.send('presenter:pinned',win.isAlwaysOnTop());
@@ -56,6 +57,7 @@ export function attachPresenter(owner,getOrigin){
         title:'INDUS RELAY • Presenter',backgroundColor:'#112735',
         webPreferences:{...workspaceWebPreferences,partition:'presenter-local',
           preload:fileURLToPath(new URL('./presenter.cjs',import.meta.url))}});
+      ready=false;
       win=view;
       view.removeMenu();
       guardWindow(view,candidate=>candidate===url);

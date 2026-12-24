@@ -20,4 +20,5 @@ window.addEventListener('DOMContentLoaded',()=>{
     el('source').textContent=source;
     if(body.textContent!==text){body.textContent=text;body.scrollTop=0}
   });
+  send("ready");
 });
