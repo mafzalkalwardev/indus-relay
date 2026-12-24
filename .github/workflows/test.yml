@@ -14,3 +14,7 @@ jobs:
       - run: node --test deploy/https.test.mjs
       - run: npm run lint
       - run: npm run build
+      - name: Check one-way screen sharing in two isolated Chrome profiles
+        run: |
+          npm install --prefix "$RUNNER_TEMP/share-check" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/share-check/node_modules" CHROMIUM="$(command -v google-chrome)" node test/share-smoke.mjs

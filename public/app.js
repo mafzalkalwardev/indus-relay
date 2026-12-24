@@ -1,6 +1,7 @@
 'use strict';
 const app=document.querySelector('#app'),modal=document.querySelector('#modal'),modalInner=document.querySelector('#modal-inner'),toastEl=document.querySelector('#toast');
 const state={user:null,initialized:null,authMode:'login',tab:'sessions',rooms:[],room:null,roomId:null,invites:new Map(),licenses:[],audit:[],stats:null,draft:'',textSize:'normal',online:true,epoch:0};
+const mountShare=screenPanel(api,notify);
 let toastTimer,polling=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
@@ -19,7 +20,7 @@ async function api(path,method='GET',data={}){
  if(!response.ok){const e=new Error(result.error||'Request failed.');e.status=response.status;throw e}return result;
 }
 function formError(form,e){const error=form.querySelector('.err');if(error)error.textContent=e.message||String(e);else notify(e.message||String(e))}
-function signOutLocal(message){state.epoch++;state.user=null;state.authMode='login';state.room=null;state.roomId=null;state.rooms=[];state.invites.clear();state.draft='';state.licenses=[];state.audit=[];state.stats=null;if(modal.open)modal.close();renderAuth();if(message)notify(message)}
+function signOutLocal(message){mountShare(null);state.epoch++;state.user=null;state.authMode='login';state.room=null;state.roomId=null;state.rooms=[];state.invites.clear();state.draft='';state.licenses=[];state.audit=[];state.stats=null;if(modal.open)modal.close();renderAuth();if(message)notify(message)}
 function renderAuth(){
  const mode=!state.initialized?'setup':state.authMode,setup=mode==='setup',enroll=mode==='register';
  const heading=setup?'Set up your workspace':enroll?'Join your workspace':'Sign in';
@@ -36,6 +37,7 @@ function renderWorkspace(opts={}){
  if(oldComposer&&oldComposer.dataset.room===state.roomId&&state.room?.status==='active')state.draft=oldComposer.value;
  const oldScroll=document.querySelector('.message-area'),wasBottom=!oldScroll||oldScroll.scrollHeight-oldScroll.scrollTop-oldScroll.clientHeight<60,savedScroll=oldScroll?.scrollTop||0;
  app.innerHTML='<div class="shell">'+renderNav()+'<section class="workspace">'+topbar()+'<div id="content">'+(state.tab==='sessions'?renderSessions():state.tab==='licenses'?renderLicenses():renderAudit())+'</div></section></div>';
+ mountShare(state.online && state.tab==='sessions' ? state.room : null);
  const newComposer=document.querySelector('#message-body');if(newComposer&&focused&&oldComposer.dataset.room===newComposer.dataset.room){newComposer.focus();newComposer.setSelectionRange(...selection)}
  const area=document.querySelector('.message-area');if(area)area.scrollTop=(wasBottom||opts.bottom)?area.scrollHeight:savedScroll;
 }
@@ -54,7 +56,7 @@ function renderRoom(r){
  return '<section class="panel">'+header+banner+'<div class="empty"><div class="empty-mark" aria-hidden="true">'+(closed?'✓':'···')+'</div><h2>'+esc(status(r))+'</h2><p>'+esc(message)+'</p>'+(!closed?button(r.access==='host'?'End session':'Cancel request','end-room','danger'):'')+'</div></section>';
  }
  const msg=r.messages.map(m=>'<article class="message '+(m.senderId===state.user.id?'mine':'')+'"><span class="avatar">'+initials(m.sender)+'</span><div class="message-inner"><div class="meta"><b>'+esc(m.senderId===state.user.id?'You':m.sender)+'</b><span>'+esc(time(m.created))+'</span></div><div class="bubble">'+esc(m.body)+'</div></div></article>').join('');
- return '<section class="panel">'+header+banner+'<div class="message-area '+state.textSize+'" role="log" aria-label="Shared messages"><div class="message-thread">'+(msg||'<div class="message-empty">Your approved session is ready. Send a message to begin.</div>')+'</div></div><form class="composer" data-form="message"><label for="message-body" class="sr-only">Message</label><textarea id="message-body" data-room="'+esc(r.id)+'" name="body" maxlength="2000" placeholder="Write a message to your teammate…" required>'+esc(state.draft)+'</textarea><div class="err" role="alert"></div><div class="between"><small>Visible to both participants</small><button type="submit" class="primary">Send message →</button></div></form></section>';
+ return '<section class="panel">'+header+banner+'<div id="share-slot"></div><div class="message-area '+state.textSize+'" role="log" aria-label="Shared messages"><div class="message-thread">'+(msg||'<div class="message-empty">Your approved session is ready. Send a message to begin.</div>')+'</div></div><form class="composer" data-form="message"><label for="message-body" class="sr-only">Message</label><textarea id="message-body" data-room="'+esc(r.id)+'" name="body" maxlength="2000" placeholder="Write a message to your teammate…" required>'+esc(state.draft)+'</textarea><div class="err" role="alert"></div><div class="between"><small>Visible to both participants</small><button type="submit" class="primary">Send message →</button></div></form></section>';
 }
 function renderDetails(r){
  const host=r.access==='host',waiting=r.status==='waiting',active=r.status==='active'&&(host||r.access==='approved');
@@ -94,7 +96,7 @@ async function refresh(force=false){
  }catch(e){if(epoch!==state.epoch)return;if(e.status===401){signOutLocal('Session expired or access was revoked.');return}if(state.online){state.online=false;renderWorkspace()}if(force)notify(e.message)}finally{polling=false}
 }
 async function refreshNow(){while(polling)await new Promise(r=>setTimeout(r,50));return refresh(true)}
-function pickRoom(id){state.roomId=id;state.room=null;state.draft='';state.tab='sessions';return refreshNow()}
+function pickRoom(id){if(id!==state.roomId)mountShare(null);state.roomId=id;state.room=null;state.draft='';state.tab='sessions';return refreshNow()}
 async function copyText(text){try{await navigator.clipboard.writeText(text);notify('Copied to clipboard.')}catch{notify('Select and copy the displayed code manually.')}} 
 app.addEventListener('input',e=>{if(e.target.id==='message-body')state.draft=e.target.value});
 app.addEventListener('change',e=>{if(e.target.id==='text-size'){state.textSize=e.target.value;const area=document.querySelector('.message-area');if(area)area.className='message-area '+state.textSize}});
@@ -104,7 +106,7 @@ document.addEventListener('click',async e=>{
  try{
  if(a==='auth-login'||a==='auth-register'){state.authMode=a==='auth-login'?'login':'register';renderAuth()}
  else if(a==='close-dialog')modal.close();
- else if(a==='logout'){await api('/logout','POST');signOutLocal('Signed out.')}
+ else if(a==='logout'){mountShare(null);await api('/logout','POST');signOutLocal('Signed out.')}
  else if(a.startsWith('nav-')){state.tab=a.slice(4);renderWorkspace();await refreshNow()}
  else if(a==='create-room')showForm('Create a session','create-room',field('title','Session name',{length:80,placeholder:'e.g. Monday coordination'}),'A teammate can request to join with a short-lived invitation.','Create session')
  else if(a==='join-room')showForm('Request to join','join-room',field('invite','Invitation code',{length:128,auto:'off',placeholder:'Paste invitation'}),'You will not receive messages until the host explicitly approves you.','Request to join')
@@ -113,7 +115,7 @@ document.addEventListener('click',async e=>{
  else if(a==='rotate-invite'){const r=await api('/rooms/'+state.roomId+'/invite','POST');state.invites.set(state.roomId,{code:r.invite,expires:r.inviteExpires});await refreshNow();notify('New invitation created.')}
  else if(a==='approve'||a==='reject'){await api('/rooms/'+state.roomId+'/decision','POST',{userId:id,action:a});state.invites.delete(state.roomId);await refreshNow();notify(a==='approve'?'Participant approved.':'Request rejected.')}
  else if(a==='end-room')confirmAction('End this session?',state.room.access==='pending'?'Cancel your pending request.':'Both participants will lose access to message content.','confirm-end',state.roomId)
- else if(a==='confirm-end'){await api('/rooms/'+id+'/end','POST');state.draft='';state.invites.delete(id);modal.close();await refreshNow();notify('Session closed.')}
+ else if(a==='confirm-end'){mountShare(null);await api('/rooms/'+id+'/end','POST');state.draft='';state.invites.delete(id);modal.close();await refreshNow();notify('Session closed.')}
  else if(a==='create-license')showForm('Issue enrollment license','create-license',field('label','License label',{length:80,placeholder:'Office team'})+field('capacity','Maximum enrollments',{type:'number',min:1,max:100,value:1})+field('days','Valid for days',{type:'number',min:1,max:365,value:30}),'Licenses enable member enrollment. Revoking a license disables enrolled accounts.','Issue license')
  else if(a==='copy-key')await copyText(document.querySelector('#secret-key')?.textContent||'');
  else if(a==='rotate-license')confirmAction('Rotate enrollment key?','The previous key stops working for future enrollments. Existing enrolled members keep access.','confirm-rotate',id)
