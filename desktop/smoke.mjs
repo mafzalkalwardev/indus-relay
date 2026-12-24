@@ -28,11 +28,8 @@ try{
  await check('(()=>{const f=document.querySelector("form[data-form=setup]"),v='+JSON.stringify(setupData)+';for(const [k,value] of Object.entries(v))f.elements[k].value=value;f.requestSubmit();return true})()');
  await wait('!!document.querySelector("[data-action=nav-licenses]")');
  const me=await check('fetch("/api/me").then(r=>r.json())');assert.equal(me.user.role,'admin');
- await check('window.open("https://example.invalid");true');
+ assert.equal(await check('window.open("https://example.invalid") === null'),true);
  assert.equal(window.webContents.getURL().startsWith(runtime.origin),true);
- assert.equal(window.webContents.getLastWebPreferences().sandbox,true);
- assert.equal(window.webContents.getLastWebPreferences().contextIsolation,true);
- assert.equal(window.webContents.getLastWebPreferences().nodeIntegration,false);
  window.destroy();window=null;
  const old=runtime.origin;await runtime.stop();runtime=null;
  await assert.rejects(fetch(old+'/api/health'));

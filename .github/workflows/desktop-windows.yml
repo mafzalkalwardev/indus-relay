@@ -9,6 +9,9 @@ on:
       - 'public/**'
       - 'test/desktop-policy.test.mjs'
       - '.github/workflows/desktop-windows.yml'
+concurrency:
+  group: relay-desktop-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -34,6 +37,7 @@ jobs:
       - name: Install pinned desktop dependencies
         run: npm --prefix desktop ci --no-audit --no-fund
       - name: Run real Electron workspace smoke
+        timeout-minutes: 3
         run: npm --prefix desktop run smoke
       - name: Build unsigned NSIS installer
         run: npm --prefix desktop run package:win

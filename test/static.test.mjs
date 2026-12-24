@@ -11,11 +11,11 @@ test('real HTTP entrypoint serves UI, fonts, manifest, icons; no API caching',as
  assert.equal((await fetch(a.url+'/%E0%A4%A')).status,400);
 });
 test('owner and license metadata persist across process reopen while secrets remain hashed',async t=>{
- const dir=await mkdtemp(join(tmpdir(),'relay-persist-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const dir=await mkdtemp(join(tmpdir(),'relay-persist-'));let a; t.after(async()=>{if(a)await a.stop();await rm(dir,{recursive:true,force:true})});
  const database=join(dir,'relay.sqlite');
- let a=await boot({database,setupToken:'persist-test-token'});const pass='persist-test-passphrase';
+ a=await boot({database,setupToken:'persist-test-token'});const pass='persist-test-passphrase';
  const result=a.store.setup({name:'Owner Test',email:'owner@test.example',password:pass}),key=a.store.createLicense(result.user,{label:'Test license',capacity:1,days:30});
- await a.stop();a=await boot({database,setupToken:'other-test-token'});t.after(a.stop);
+ await a.stop();a=null;a=await boot({database,setupToken:'other-test-token'});
  assert.equal(a.store.initialized(),true);assert.equal(a.store.auth(result.token).role,'admin');assert.equal(a.store.login({email:'owner@test.example',password:pass}).user.name,'Owner Test');
  const licenses=a.store.licenses(result.user);assert.equal(licenses.length,1);assert.equal(licenses[0].label,'Test license');assert.equal('key' in licenses[0],false);assert.notEqual(a.store.get('SELECT key_hash FROM licenses').key_hash,key.key);
 });
