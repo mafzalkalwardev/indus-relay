@@ -1,3 +1,4 @@
+import {attachPresenter} from './presenter.mjs';
 import {app,BrowserWindow,Menu,dialog,clipboard,ipcMain} from 'electron';
 import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -9,7 +10,7 @@ app.setAppUserModelId('com.induswebagency.relay');
 if(!app.requestSingleInstanceLock()){app.quit()}else{launch()}
 function launch(){
  const appRoot=fileURLToPath(new URL('.',import.meta.url)),runtimeRoot=join(appRoot,'runtime'),connectPath=join(appRoot,'connect.html'),connectUrl=pathToFileURL(connectPath).href;
- let win,connectWindow,localRuntime,origin=null,mode=null,quitting=false,switching=false,setupPrompt=false;
+ let presenter,win,connectWindow,localRuntime,origin=null,mode=null,quitting=false,switching=false,setupPrompt=false;
  const errorText=e=>e?.message||'Unexpected desktop error.';
  const showError=(title,e)=>dialog.showErrorBox(title,errorText(e));
  const validWindow=()=>win&&!win.isDestroyed();
@@ -25,6 +26,11 @@ function launch(){
   const currentMode=mode==='local'?'Local workspace':mode==='remote'?'Connected workspace':'Workspace';
   const template=[
    {label:'Workspace',submenu:[{label:currentMode,enabled:false},{type:'separator'},{label:'Open local workspace',enabled:mode!=='local',click:()=>switchLocal().catch(e=>showError('Could not open local workspace',e))},{label:'Connect to HTTPS workspace…',click:()=>openConnect().catch(e=>showError('Could not open connection dialog',e))},{label:'Copy local workspace address',enabled:mode==='local',click:()=>{if(localRuntime && mode==='local')clipboard.writeText(localRuntime.origin)}},{label:'Owner setup token…',enabled:mode==='local',click:()=>setupToken().catch(e=>showError('Setup token unavailable',e))},{type:'separator'},{role:'quit'}]},
+   {label:'Presenter',submenu:[{label:'Show presenter window',click:async()=>{
+     try{
+       if(!await presenter.show())await dialog.showMessageBox(win,{type:'info',message:'Allow prompts first',detail:'Open the same session on both devices. Ask the sender to select Request to send prompts, then choose Allow prompts on this PC.'});
+     }catch(e){showError('Presenter unavailable',e)}
+   }}]},
    {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
    {label:'View',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'}]},
    {label:'Help',submenu:[{label:'About INDUS RELAY',click:()=>dialog.showMessageBox(win,{type:'info',title:'INDUS RELAY',message:'INDUS RELAY Desktop '+app.getVersion(),detail:'Private visible team collaboration. Development preview. Approved screen sharing, calls and file exchange. No remote control or unattended access.'})}]}
@@ -72,6 +78,7 @@ function launch(){
  app.on('second-instance',()=>{if(validWindow()){if(win.isMinimized())win.restore();win.show();win.focus()}});
  app.whenReady().then(async()=>{
   win=createWorkspaceWindow({getOrigin:()=>origin,icon:join(runtimeRoot,'public','icon-512.png')});
+  presenter=attachPresenter(win,()=>origin);
   win.on('closed',()=>{win=null});
   updateMenu();
   await switchLocal();
