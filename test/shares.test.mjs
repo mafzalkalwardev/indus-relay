@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createApp } from '../server/app.mjs';
+import { createShares } from '../server/shares.mjs';
+
+function fixture(t) {
+  const { store, server } = createApp();
+  t.after(() => server.listening ? server.close() : store.close());
+  const account = name => ({ name, email:name+'@example.test', password:randomUUID() });
+  const host = store.setup(account('Host'));
+  const license = store.createLicense(host.user, { label:'team', days:1, capacity:2 });
+  const guest = store.register({ ...account('Guest'), license:license.key });
+  const other = store.register({ ...account('Other'), license:license.key });
+  const { room:{ id }, invite } = store.createRoom(host.user,{ title:'Share test' });
+  store.join(guest.user,{invite});
+  const approve = () => store.decision(host.user,id,{userId:guest.user.id,action:'approve'});
+  return { store, server, host, guest, other, id, approve, license };
+}
+
+test('approval, roles, tab binding, video only, stop, expiry and stale requests', t => {
+  const {store,host,guest,other,id,approve} = fixture(t);
+  let time = Date.now();
+  const { exchange } = createShares(store, () => time);
+  const a = randomUUID(), b = randomUUID();
+  const call = (who, tab, op, share, sdp) => exchange(who.user,who.token,id,{tab,op,share,sdp});
+  assert.throws(() => call(host,a,'request'));
+  approve();
+  assert.throws(() => call(other,b,'poll'));
+  const { share } = call(host,a,'request');
+  const video = 'v=0\r\nm=video 9 RTP/AVP 96\r\na=sendonly\r\n';
+  assert.throws(() => call(guest,b,'request'));
+  assert.throws(() => call(host,a,'accept',share));
+  assert.throws(() => call(host,a,'offer',share,video));
+  call(guest,b,'accept',share);
+  assert.throws(() => call(host,a,'offer',share,video+'m=audio 9 RTP/AVP 0'));
+  assert.throws(() => call(guest,b,'offer',share,video));
+  call(host,a,'offer',share,video);
+  assert.equal(call(guest,randomUUID(),'poll').role,'busy');
+  assert.equal(call(guest,b,'poll').sdp,video);
+  assert.throws(() => call(guest,b,'answer',share,video));
+  call(guest,b,'answer',share,video.replace('sendonly','recvonly'));
+  assert.ok(call(host,a,'poll').sdp);
+  call(guest,b,'stop',share);
+  assert.equal(call(host,a,'poll').role,'idle');
+  call(host,a,'request');
+  assert.throws(() => call(guest,b,'accept',share));
+  time += 13000;
+  assert.equal(call(guest,b,'poll').role,'idle');
+  const next = call(host,a,'request');
+  call(host,a,'stop',next.share);
+  assert.equal(call(guest,b,'poll').role,'idle');
+});
+
+test('share endpoint enforces origin, authentication, revocation and room closure', async t => {
+  const {server,store,host,guest,id,approve,license} = fixture(t);
+  approve();
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const url = 'http://127.0.0.1:'+server.address().port;
+  const send = async (token,origin=url) => {
+    const res = await fetch(url+'/api/rooms/'+id+'/share',{
+      method:'POST', headers:{ origin, cookie:'relay_session='+token, 'Content-Type':'application/json' },
+      body:JSON.stringify({op:'poll',tab:randomUUID()})
+    });
+    await res.json();
+    return res.status;
+  };
+  assert.equal(await send(''),401);
+  assert.equal(await send(host.token,'https://example.invalid'),403);
+  assert.equal(await send(guest.token),200);
+  store.revokeLicense(host.user,license.id);
+  assert.equal(await send(guest.token),401);
+  assert.equal(await send(host.token),403);
+});

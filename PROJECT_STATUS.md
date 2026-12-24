@@ -36,3 +36,6 @@ The managed HTTPS entrypoint and SQLite volume configuration are prepared. Local
 
 ## Operations review (#5)
 Two local account recovery tests passed with isolated fixtures. See docs/RECOVERY.md. Production restore, capacity measurement and independent review remain pending.
+
+## Browser sharing preview
+Approved two-person rooms support explicit video-only direct sharing in compatible browsers. See docs/SCREEN_SHARING.md. Automated synthetic Chrome testing passed. Real source selection, physical-device testing and production rollout are pending. Desktop permissions are unchanged.
