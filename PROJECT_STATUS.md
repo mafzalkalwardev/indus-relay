@@ -20,11 +20,11 @@ live: local only
 - Repository visibility managed by owner; GitHub reported private at the time of publication. No deployment, secrets, real customer data, paid services or unsafe OS-level features.
 - The tool environment provides no move_agent_to_root hook; all commands ran in the dedicated local project directory.
 - Browser script exists but could not start Chromium due to a missing executable. Responsive visual checks, screenshots and demo video must be run on a browser-equipped machine.
-- The zero-dependency, local Node/SQLite version is runnable and tested at the HTTP boundary. Native Windows packaging and external HTTPS deployment are not shipped.
+- The zero-dependency, local Node/SQLite version is runnable and tested at the HTTP boundary. The original web-only preview did not ship native Windows packaging or external HTTPS deployment; see Desktop phase below.
 
 - Initial published commit bcd8bccd088dc5d99f2427d86d8c12a8aa4a4226 passed the GitHub Actions test workflow (run 51490721643).
 
 ## Desktop phase
 - Electron visible local workspace and trusted HTTPS connect mode implemented; root app remains independently runnable.
-- Local Node policy and API tests passed; actual Electron runtime smoke and unsigned Windows installer generation pending Windows workflow.
+- Eleven local tests and regular GitHub CI passed. Windows x64 portable package was cross-built and its PE/ASAR/ZIP verified. Windows runtime smoke timed out, so NSIS installer and real Windows launch remain unverified.
 - No screen sharing, remote input, file transfer, autostart, hidden window, service or unattended access.

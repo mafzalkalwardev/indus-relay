@@ -12,3 +12,6 @@ Browser visual/keyboard/assistive-technology review, cross-device real network t
 
 ## Remote CI
 The initial published source snapshot passed the GitHub Actions test workflow: https://github.com/mafzalkalwardev/indus-relay/actions/runs/51490721643. Browser visual execution remains pending.
+
+## Electron desktop preview
+Eleven tests passed in regular CI: https://github.com/mafzalkalwardev/indus-relay/actions/runs/51492994693. Cross-built portable Windows x64 executable and verified package content. Real Windows Electron smoke timed out in https://github.com/mafzalkalwardev/indus-relay/actions/runs/51492994563; NSIS installer skipped. Portable executable is unsigned and not runtime/installation verified.

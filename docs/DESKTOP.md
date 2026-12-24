@@ -22,3 +22,8 @@ The existing local web app runs independently of Electron. Use the one visible l
 
 ## Out of scope
 UltraViewer-style screen sharing/control and file transfer are separate, not available in this release. Any future support design requires clearly visible, explicit opt-in, per-session controls, separate security review and authorized testing.
+
+## Preview build evidence
+- Electron 45.8.2 bundled Node.js 24.24.0 and loaded SQLite in a local runtime check. Eleven root tests and GitHub Actions run 51492994693 passed.
+- Cross-built Windows x64 portable directory with electron-builder `--win --x64 --dir --publish never -c.win.signAndEditExecutable=false`. No code signing or executable resource editing was applied. Verified PE32+ x64 GUI executable, ASAR entrypoint and bundled assets, and ZIP integrity. This is not a Windows launch test.
+- Windows run 51492994563 passed root checks and dependency installation; its Electron smoke timed out, so NSIS packaging was skipped. See issue #6.

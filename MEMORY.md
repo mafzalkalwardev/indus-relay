@@ -18,3 +18,5 @@
 - 2026-12-23 — GitHub publication succeeded via connector with an exact source-tree SHA match. Initial main CI passed. Remote history contains snapshot commits; original local history is retained in the delivered Git bundle. Open follow-ups: #3–#7.
 
 - 2026-12-23 — User requested an Electron desktop application. Add a separate, pinned desktop package with a visible local window, explicitly selected trusted HTTPS connection, and Windows NSIS preview. Preserve existing root zero-dependency web runtime and security boundaries.
+
+- 2026-12-23 — Electron source published with pinned lockfile; root CI passed 11 tests. Cross-built unsigned Windows portable bundle with verified PE/ASAR/ZIP; Windows CI timeout left launch and NSIS packaging open (issue #6).
