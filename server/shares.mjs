@@ -20,7 +20,29 @@ function description(sdp, direction, kind) {
   return sdp;
 }
 
+const lanes = ['call','screen','file'];
+const channel = kind => ['voice','video'].includes(kind) ? 'call' : kind;
 export function createShares(store, now = Date.now) {
+  const active = new Map(lanes.map(name => [name,createLane(store,now)]));
+  function exchange(user,token,id,data) {
+    const room = store.room(user,id);
+    requireState(room.status === 'active' && room.expires > now() &&
+      ['host','approved'].includes(room.access),403);
+    if (data.op === 'sync') {
+      return Object.fromEntries(lanes.map(name => [name,active.get(name).exchange(user,token,id,
+        { op:'poll', tab:data.tab },room)]));
+    }
+    const name = data.lane ?? 'screen';
+    requireState(active.has(name),400);
+    if (data.op === 'request' && data.lane !== undefined) {
+      requireState(channel(data.kind ?? 'screen') === name,400);
+    }
+    return active.get(name).exchange(user,token,id,data,room);
+  }
+  return { exchange, sweep:() => active.forEach(item=>item.sweep()) };
+}
+
+function createLane(store,now) {
   const sessions = new Map();
   function sweep() {
     const time = now();
@@ -31,11 +53,8 @@ export function createShares(store, now = Date.now) {
       }
     }
   }
-  function exchange(user, token, id, { op, tab, share, sdp, kind = 'screen', file }) {
+  function exchange(user, token, id, { op, tab, share, sdp, kind = 'screen', file },room) {
     requireState(typeof tab === 'string' && /^[a-f0-9-]{36}$/.test(tab), 400);
-    const room = store.room(user, id);
-    requireState(room.status === 'active' && room.expires > now() &&
-      ['host', 'approved'].includes(room.access), 403);
     sweep();
     const key = digest(token + ':' + tab);
     let s = sessions.get(id);
@@ -60,6 +79,10 @@ export function createShares(store, now = Date.now) {
     if (bound && bound !== key) {
       requireState(op === 'poll');
       return { role: 'busy' };
+    }
+    if (op === 'setup') {
+      requireState(Boolean(s.viewerKey) && !s.answer);
+      return {};
     }
     if (op === 'stop') {
       sessions.delete(id);

@@ -1,9 +1,27 @@
-// One tab, one explicit share. Keep the video element alive across chat refreshes.
-function screenPanel(api, notify) {
+// Each activity has independent consent, device lifetime and stop controls.
+function screenPanel(api,notify) {
   const tab = crypto.randomUUID();
+  let pending;
+  function poll(room) {
+    if (!pending || pending.room !== room) {
+      const request = api('/rooms/' + room + '/share','POST',{ op:'sync',tab });
+      pending = {room, request};
+      request.finally(() => {
+        if (pending?.request === request) pending = null;
+      }).catch(()=>{});
+    }
+    return pending.request;
+  }
+  const activities = ['call','screen','file'].map(lane => activityPanel(api,notify,tab,lane,poll));
+  setInterval(() => activities.forEach(item=>item.tick()),1500);
+  return r => activities.forEach(item=>item.mount(r));
+}
+
+function activityPanel(api,notify,tab,lane,poll) {
   const panel = document.createElement('section');
   panel.className = 'screen-panel';
-  panel.setAttribute('aria-label', 'Session activities');
+  panel.dataset.lane = lane;
+  panel.setAttribute('aria-label', {call:'Calls',screen:'Screen sharing',file:'File transfer'}[lane]);
   const controls = document.createElement('div');
   const video = document.createElement('video');
   video.muted = video.autoplay = video.playsInline = true;
@@ -11,10 +29,26 @@ function screenPanel(api, notify) {
   video.disablePictureInPicture = true;
   const sound = document.createElement('audio');
   sound.autoplay = true;
-  panel.append(controls, video, sound);
+  const route = document.createElement('small');
+  route.className = 'connection-route';
+  route.hidden = true;
+  panel.append(controls, route, video, sound);
+  async function showRoute(s) {
+    try {
+      const stats = await s.pc.getStats();
+      if (s !== current) return;
+      const transport = [...stats.values()].find(item=>item.type==='transport' && item.selectedCandidatePairId);
+      const pair = transport && stats.get(transport.selectedCandidatePairId);
+      const local = pair && stats.get(pair.localCandidateId);
+      const remote = pair && stats.get(pair.remoteCandidateId);
+      if (!local || !remote) return;
+      route.textContent = [local,remote].some(c=>c.candidateType==='relay') ? 'Relayed connection' : 'Direct connection';
+      route.hidden = false;
+    } catch { /* Connection details are optional on older browsers. */ }
+  }
   let room, peer, current, revision = 0, action = 0, lastSeen = 0;
   const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
-  const send = (op, data = {}) => api('/rooms/' + room + '/share', 'POST', { op, tab, ...data });
+  const send = (op, data = {}) => op === 'poll' ? poll(room).then(result=>result[lane]) : api('/rooms/' + room + '/share', 'POST', { op, tab, lane, ...data });
   const preview = document.createElement('video');
   preview.playsInline = preview.autoplay = preview.muted = preview.hidden = true;
   preview.className = 'local-camera';
@@ -145,6 +179,8 @@ function screenPanel(api, notify) {
     current = null;
     if (old) {
       clearTimeout(old.timeout);
+      route.hidden = true;
+      route.textContent = '';
       stopTracks(old.stream);
       old.pc?.close();
       if (old.url) URL.revokeObjectURL(old.url);
@@ -197,13 +233,13 @@ function screenPanel(api, notify) {
     if (s.role === 'busy') return paint('Sharing in another tab', []);
     if (s.role === 'idle') {
       if (!window.RTCPeerConnection) return paint('Screen sharing unavailable in this browser', []);
-      const actions = [['Send file', chooseFile]];
-      if (navigator.mediaDevices?.getUserMedia) {
+      const actions = lane === 'file' ? [['Send file', chooseFile]] : [];
+      if (lane === 'call' && navigator.mediaDevices?.getUserMedia) {
         actions.push(['Voice call', () => update('request',undefined,{kind:'voice'})],
           ['Video call', () => update('request',undefined,{kind:'video'})]);
       }
-      if (navigator.mediaDevices?.getDisplayMedia) actions.push(['Share screen', () => update('request')]);
-      return paint('Direct connection · Your peer may see your network address',actions);
+      if (lane === 'screen' && navigator.mediaDevices?.getDisplayMedia) actions.push(['Share screen', () => update('request')]);
+      return paint({call:'Calls · Your peer may see your network address',screen:actions.length ? 'Share a window or tab' : 'View only on this device',file:'File transfer · Up to 10 MiB'}[lane],actions);
     }
     const sender = s.role === 'sender';
     if (sender && data.sdp && s.pc && !s.answered) {
@@ -258,11 +294,13 @@ function screenPanel(api, notify) {
         video.srcObject = stream;
         video.hidden = false;
       }
-      const pc = s.pc = new RTCPeerConnection({ iceServers: [] });
+      const config = await send('setup',{ share:s.share });
+      if (s !== current) return;
+      const pc = s.pc = new RTCPeerConnection(config);
       s.timeout = setTimeout(() => fail(s), 25000);
       pc.onconnectionstatechange = () => {
         if (s !== current) return;
-        if (pc.connectionState === 'connected') clearTimeout(s.timeout);
+        if (pc.connectionState === 'connected') { clearTimeout(s.timeout); showRoute(s); }
         if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) fail(s);
       };
       if (s.kind === 'file') {
@@ -339,7 +377,7 @@ function screenPanel(api, notify) {
     lastSeen = Date.now();
     update();
   }
-  setInterval(() => {
+  function tick() {
     if (!room) return;
     if (current?.share && Date.now() - lastSeen >= 10000) {
       stop('Activity stopped. Connection lost.');
@@ -348,7 +386,7 @@ function screenPanel(api, notify) {
     }
     if (!document.hidden || current?.accepted || current?.role === 'sender') update();
     else lastSeen = Date.now();
-  }, 1500);
+  }
   window.addEventListener('pagehide', () => mount(null));
-  return mount;
+  return {mount,tick};
 }

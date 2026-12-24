@@ -18,3 +18,19 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/share-check" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           NODE_PATH="$RUNNER_TEMP/share-check/node_modules" CHROMIUM="$(command -v google-chrome)" node test/share-smoke.mjs
+      - name: Verify all three activities through a temporary TURN relay
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends coturn
+          sudo systemctl stop coturn || true
+          ip=$(hostname -I | awk '{print $1}')
+          export RELAY_TURN_SECRET=$(openssl rand -hex 32)
+          export RELAY_TURN_URLS="turn:$ip:3495?transport=udp"
+          export RELAY_TURN_ONLY=true
+          turnserver -n --no-cli --no-tls --no-dtls --no-tcp --listening-ip="$ip" --relay-ip="$ip" --listening-port=3495 --min-port=50000 --max-port=50100 --realm=relay.test --use-auth-secret --static-auth-secret="$RELAY_TURN_SECRET" --pidfile="$RUNNER_TEMP/turn.pid" --log-file=stdout > "$RUNNER_TEMP/turn.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          sleep 2
+          kill -0 "$pid"
+          NODE_PATH="$RUNNER_TEMP/share-check/node_modules" CHROMIUM="$(command -v google-chrome)" node test/share-smoke.mjs

@@ -19,3 +19,5 @@
 
 .screen-panel .local-camera:not([hidden]){max-width:152px;max-height:106px;margin:8px 16px;border-radius:8px}
 .screen-panel>div>button{min-height:40px;white-space:normal}
+
+.screen-panel .connection-route:not([hidden]){display:block;padding:0 16px 10px;color:#15564b;font-weight:600}

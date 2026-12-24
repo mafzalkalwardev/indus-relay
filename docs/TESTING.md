@@ -1,4 +1,4 @@
-# INDUS RELAY 0.2.0 pilot
+# INDUS RELAY 0.3.0 pilot
 
 ## One Windows PC without hosted credentials
 
@@ -11,13 +11,18 @@ Use two separate accounts on the same trusted, non-guest Wi-Fi. Start with Chrom
 1. Use the same HTTPS workspace on both devices. Windows starts in an independent local database. Use Workspace → Connect to HTTPS workspace and enter only the trusted origin. Changing workspaces ends calls. Never enter a hosted password into an unfamiliar workspace.
 2. Sign in as the existing owner. Issue a short-lived license with capacity one under Licenses. On device B choose Enroll and use it with a different email and passphrase. If the workspace already shows Sign in, setup tokens cannot reset it.
 3. On A start a session and copy the invitation. Join on B. Before approval verify that no collaboration controls are available. Approve B on A, then exchange messages in both directions.
-4. Send a small non-sensitive text file. First decline, then send again and accept. Verify the file name, size and contents using Save file. Nothing should download before Save. Choose Done before testing calls. One file per transfer, up to 10 MiB, supported types listed by the picker. Only accept files from a trusted person. Never open unexpected files.
+4. Send a small non-sensitive text file. First decline, then send again and accept. Verify the file name, size and contents using Save file. Nothing should download before Save. Choose Done after saving. One file per transfer, up to 10 MiB, supported types listed by the picker. Only accept files from a trusted person. Never open unexpected files.
 5. Try a voice call. Accept, allow the microphone on both sides, verify two-way sound and mute. Hang up. Repeat with video and verify camera pause, device indicators and hang-up. A second permission prompt may come from the OS.
 6. Request screen sharing. After acceptance, choose one harmless window. Check readability, send a chat message and stop from B. Repeat and close the session. Verify camera and capture indicators turn off. No keyboard, clipboard or mouse control.
-7. Repeat on different networks only after the same-network check. If chat works but media fails, try the same Wi-Fi with client isolation disabled by the network operator. No external STUN or TURN service is configured. Direct connections may reveal network addresses. Keep the app open and in the foreground. Network loss or permission denial requires a new request.
+7. During a video call, start a screen share and transfer a sample file. Confirm the file arrives and stop sharing while the call stays active. Check the call's Direct connection or Relayed connection label where supported. End the session to release all devices.
+8. Repeat on different networks only after the same-network check. If chat works but media fails, try the same Wi-Fi with client isolation disabled by the network operator. No external STUN or TURN service is configured. Direct connections may reveal network addresses. Keep the app open and in the foreground. Network loss or permission denial requires a new request.
 
 ## Release scope
 
-Single-instance pilot. One explicitly accepted activity at a time, either participant can stop. Calls, screen video and file bytes travel peer to peer. Temporary connection descriptions and file name, length and digest pass through the service. No file upload directory, recording or automatic save. File checks detect transfer errors, not malicious content. A recipient can keep material or record externally.
+Single-instance pilot. One call, one file transfer and one screen share may run together. Each requires its own acceptance and has separate stop controls. Calls, screen video and file bytes travel peer to peer. Temporary connection descriptions and file name, length and digest pass through the service. No file upload directory, recording or automatic save. File checks detect transfer errors, not malicious content. A recipient can keep material or record externally.
 
 Release checks: run npm test, HTTPS integration, build, two-profile browser checks and Windows smoke. Real OS permissions, user-machine installation and removal, physical device testing, network capacity, independent review, production restore and signing are separate. Do not use sensitive customer material in this preview.
+
+## Optional managed relay
+
+Without relay settings connections stay direct. For an operator-managed coturn service with REST credentials set RELAY_TURN_URLS to comma-separated turn: or turns: URLs and RELAY_TURN_SECRET to the matching private shared secret (at least 32 characters) in the server secret manager. Never publish the secret. RELAY_TURN_ONLY=true forces relaying for validation. Omit it for normal ICE selection. Only accepted participants can request temporary credentials, valid for an hour. Limit allocations and bandwidth at the provider. Reconnect long calls if the allocation expires. A relay sees network metadata and carries encrypted media or data. No hosted TURN account is provisioned by this repository. CI uses a disposable, separate server and synthetic devices.

@@ -1,3 +1,4 @@
+import {relayConfig} from './ice.mjs';
 import {createShares} from './shares.mjs';
 import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
@@ -18,6 +19,7 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
  if(publicOrigin){const u=new URL(publicOrigin);if(u.protocol!=='https:'||u.origin!==publicOrigin)throw new Error('RELAY_PUBLIC_ORIGIN must be a bare HTTPS origin.')}
  const store=new Store(database),limits=new Map();
  const shares=createShares(store);
+ const ice=relayConfig();
  function limit(key,max,ms=60000){const t=Date.now(),old=limits.get(key);if(old&&old.until>t){if(old.count>=max)throw new HttpError(429,'Too many requests. Please wait and retry.');old.count++}else limits.set(key,{count:1,until:t+ms})}
  const upkeep=setInterval(()=>{try{store.maintenance();shares.sweep();for(const [k,v] of limits)if(v.until<Date.now())limits.delete(k)}catch(e){console.error('Maintenance failed:',e.message)}},60000);upkeep.unref();
  const server=http.createServer(async(req,res)=>{
@@ -31,7 +33,7 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
     if(method!=='GET'&&method!=='POST')throw new HttpError(405,'Method not allowed.');
     if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'Request origin is not allowed.');
     store.maintenance();
-    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.2.0'});
+    if(method==='GET'&&path==='/api/health')return json(res,200,{ok:true,product:'indus-relay',version:'0.3.0'});
     if(method==='GET'&&path==='/api/setup')return json(res,200,{initialized:store.initialized()});
     if(method==='POST'&&['/api/setup','/api/login','/api/register'].includes(path)){
      limit('auth:'+ip,30);const b=await body(req);let result;
@@ -56,7 +58,9 @@ export function createApp({database=':memory:',setupToken=secret(24),publicOrigi
        const current=store.auth(token);
        if(!current)throw new HttpError(401,'Session expired.');
        store.maintenance();
-       return json(res,200,shares.exchange(current,token,id,b));
+       const result=shares.exchange(current,token,id,b);
+       if(b.op==='setup')return json(res,200,ice());
+       return json(res,200,result);
       }
       if(action==='invite')return json(res,200,store.rotateInvite(user,id));
       if(action==='decision')return json(res,200,store.decision(user,id,b));

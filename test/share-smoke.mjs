@@ -52,6 +52,7 @@ try {
     await p.goto(url);
     return p;
   }
+  if (process.env.RELAY_TURN_ONLY === 'true') console.log('Running forced TURN media drill');
   const [a,b] = await Promise.all([open(host,1280),open(guest,360)]);
   const click = (p,name) => p.getByRole('button',{name,exact:true}).click();
   const ready = p => p.getByRole('button',{name:'Share screen',exact:true}).waitFor();
@@ -99,6 +100,27 @@ try {
         throw e;
       });
     }
+    const expected = process.env.RELAY_TURN_ONLY === 'true' ? 'Relayed connection' : 'Direct connection';
+    await b.locator('[data-lane=call] .connection-route').waitFor({state:'visible'});
+    assert.equal(await b.locator('[data-lane=call] .connection-route').innerText(),expected);
+    console.log('PASS selected ICE route: '+expected);
+    if(mode === 'Video') {
+      await accept();
+      await b.waitForFunction(() => document.querySelector('[data-lane=screen] video')?.videoWidth === 320);
+      await sendFile();
+      await click(b,'Accept file');
+      const another = b.waitForEvent('download');
+      await click(b,'Save file');
+      assert.ok((await readFile(await (await another).path())).equals(payload));
+      await click(b,'Done');
+      await click(a,'Stop sharing');
+      await ready(b);
+      for(const p of [a,b]) {
+        assert.equal(await p.evaluate(()=>document.querySelector('[data-lane=call] video').videoWidth>0 &&
+          window.devices.every(t=>t.readyState==='live')),true);
+      }
+      console.log('PASS simultaneous call, independent screen stop and verified file exchange');
+    }
     await click(a,'Mute');
     await click(a,'Unmute');
     if (mode === 'Video') {
@@ -106,31 +128,31 @@ try {
       await click(b,'Resume camera');
     }
     await click(a,'Hang up');
-    await ready(b);
+    await b.getByRole('button',{name:'Voice call',exact:true}).waitFor();
     for (const page of [a,b]) assert.equal(await page.evaluate(() => window.devices.every(t=>t.readyState === 'ended')),true);
     console.log('PASS '+mode+' call, media playback and device shutdown');
   }
   await click(a,'Share screen');
   await click(b,'Decline');
   await ready(a);
-  assert.equal(await a.evaluate(() => !!window.track),false);
+  assert.equal(await a.evaluate(() => window.track?.readyState),'ended');
   await a.evaluate(() => window.cancelNext = true);
   await accept();
   await ready(a);
   await ready(b);
   await a.evaluate(() => window.cancelNext = false);
   await accept();
-  await b.waitForFunction(() => document.querySelector('video')?.videoWidth === 320);
-  assert.equal(await b.evaluate(() => document.querySelector('video').srcObject.getAudioTracks().length),0);
+  await b.waitForFunction(() => document.querySelector('[data-lane=screen] video')?.videoWidth === 320);
+  assert.equal(await b.evaluate(() => document.querySelector('[data-lane=screen] video').srcObject.getAudioTracks().length),0);
   assert.equal(await b.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
   store.send(host.user,room.id,{ nonce:randomUUID(),body:'Chat remains available' });
   await b.getByText('Chat remains available').waitFor();
-  await b.waitForFunction(() => document.querySelector('video')?.videoWidth === 320);
+  await b.waitForFunction(() => document.querySelector('[data-lane=screen] video')?.videoWidth === 320);
   await click(b,'Stop sharing');
   await a.waitForFunction(() => window.track.readyState === 'ended');
   await ready(a);
   await accept();
-  await b.waitForFunction(() => document.querySelector('video')?.videoWidth === 320);
+  await b.waitForFunction(() => document.querySelector('[data-lane=screen] video')?.videoWidth === 320);
   store.end(guest.user,room.id);
   await a.waitForFunction(() => window.track.readyState === 'ended');
   await b.locator('video').first().waitFor({state:'detached'});
