@@ -32,3 +32,6 @@ live: local only
 ## Central deployment
 Windows run 51494599192 supersedes the earlier timeout. Electron two-user testing, installer build and packaged first launch passed. Full installation and physical-device testing remain open.
 The managed HTTPS entrypoint and SQLite volume configuration are prepared. Local TLS testing passed with two clients and two backend restarts. Live hosting account and real external device validation remain pending. See deploy/README.md.
+
+## Browser sharing preview
+Approved two-person rooms support explicit video-only direct sharing in compatible browsers. See docs/SCREEN_SHARING.md. Automated synthetic Chrome testing passed. Real source selection, physical-device testing and production rollout are pending. Desktop permissions are unchanged.

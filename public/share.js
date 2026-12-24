@@ -72,7 +72,7 @@ function screenPanel(api, notify) {
     const cancel = ['Stop sharing', () => stop(), true];
     if (!s.accepted) return paint('Waiting for ' + peer + ' to accept', [cancel]);
     if (sender && !s.starting) {
-      return paint(peer + ' accepted. Choose only content intended for them.',
+      return paint(peer + ' accepted. Choose only content intended for them. A direct connection can reveal network addresses.',
         [['Choose screen', () => connect(s)], cancel]);
     }
     if (!sender && data.sdp && !s.starting) connect(s, data.sdp);
@@ -90,10 +90,12 @@ function screenPanel(api, notify) {
     if (current === s) stop('Screen connection failed. Check your network and try again.');
   }
   async function connect(s, offer) {
+    if (current !== s || s.starting) return;
     s.starting = true;
     const sender = s.role === 'sender';
     try {
       if (sender) {
+        paint('Choose a source in the browser', [['Stop sharing', () => stop(), true]]);
         const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         if (current !== s) return stopTracks(stream);
         s.stream = stream;
@@ -169,12 +171,13 @@ function screenPanel(api, notify) {
   }
   setInterval(() => {
     if (!room) return;
-    if (Date.now() - lastSeen >= 10000) {
+    if (current?.share && Date.now() - lastSeen >= 10000) {
       stop('Screen sharing stopped. Connection lost.');
       action = 0;
       lastSeen = Date.now();
     }
     if (!document.hidden || current?.accepted || current?.role === 'sender') update();
+    else lastSeen = Date.now();
   }, 1500);
   window.addEventListener('pagehide', () => mount(null));
   return mount;
